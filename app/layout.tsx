@@ -35,8 +35,8 @@ export default function RootLayout({
         <ClerkProvider
           signInUrl="/sign-in"
           signUpUrl="/sign-up"
-          signInFallbackRedirectUrl="/"
-          signUpFallbackRedirectUrl="/"
+          signInFallbackRedirectUrl="/home"
+          signUpFallbackRedirectUrl="/home"
         >
           <ThemeProvider forcedTheme="light" enableSystem={false}>
             <ConvexClientProvider>{children}</ConvexClientProvider>
