@@ -9,6 +9,8 @@
  */
 
 import type * as users from "../users.js";
+import type * as verifyAuth from "../verifyAuth.js";
+import type * as workspace from "../workspace.js";
 
 import type {
   ApiFromModules,
@@ -18,6 +20,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   users: typeof users;
+  verifyAuth: typeof verifyAuth;
+  workspace: typeof workspace;
 }>;
 
 /**
