@@ -55,8 +55,15 @@ function SidebarTooltip({
   )
 }
 
-export default function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false)
+export default function Sidebar({
+  mobile = false,
+  onNavigate,
+}: {
+  mobile?: boolean
+  onNavigate?: () => void
+}) {
+  const [desktopCollapsed, setCollapsed] = useState(false)
+  const collapsed = !mobile && desktopCollapsed
   const pathname = usePathname()
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar"
 
@@ -66,32 +73,37 @@ export default function Sidebar() {
         aria-label="Sidebar"
         data-state={collapsed ? "collapsed" : "expanded"}
         className={cn(
-          "flex min-h-dvh shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground transition-[width] duration-200 motion-reduce:transition-none",
-          collapsed ? "w-14" : "w-64"
+          "shrink-0 flex-col gap-4 bg-sidebar p-3 text-sidebar-foreground",
+          mobile
+            ? "flex min-h-full w-full"
+            : "hidden min-h-dvh border-r border-sidebar-border transition-[width] duration-200 motion-reduce:transition-none md:flex",
+          !mobile && (collapsed ? "w-14" : "w-64")
         )}
       >
-        <header className="flex h-8 items-center justify-between gap-2">
-          {!collapsed && (
-            <span className="truncate text-lg font-semibold">Rhapsody</span>
-          )}
-          <SidebarTooltip label={toggleLabel} disabled={!collapsed}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={toggleLabel}
-              aria-expanded={!collapsed}
-              className="cursor-pointer aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
-              onClick={() => setCollapsed((previous) => !previous)}
-            >
-              {collapsed ? (
-                <PanelLeftOpen aria-hidden="true" />
-              ) : (
-                <PanelLeftClose aria-hidden="true" />
-              )}
-            </Button>
-          </SidebarTooltip>
-        </header>
+        {!mobile && (
+          <header className="flex h-8 items-center justify-between gap-2">
+            {!collapsed && (
+              <span className="truncate text-lg font-semibold">Rhapsody</span>
+            )}
+            <SidebarTooltip label={toggleLabel} disabled={!collapsed}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={toggleLabel}
+                aria-expanded={!collapsed}
+                className="cursor-pointer aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
+                onClick={() => setCollapsed((previous) => !previous)}
+              >
+                {collapsed ? (
+                  <PanelLeftOpen aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose aria-hidden="true" />
+                )}
+              </Button>
+            </SidebarTooltip>
+          </header>
+        )}
         <SidebarTooltip label="New Generation" disabled={!collapsed}>
           <Button
             type="button"
@@ -109,6 +121,7 @@ export default function Sidebar() {
             <SidebarTooltip key={href} label={label} disabled={!collapsed}>
               <Link
                 href={href}
+                onClick={onNavigate}
                 prefetch={false}
                 aria-label={label}
                 aria-current={pathname === href ? "page" : undefined}
@@ -118,7 +131,9 @@ export default function Sidebar() {
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
-                {!collapsed && <span className="translate-y-px leading-none">{label}</span>}
+                {!collapsed && (
+                  <span className="translate-y-px leading-none">{label}</span>
+                )}
               </Link>
             </SidebarTooltip>
           ))}
@@ -129,6 +144,7 @@ export default function Sidebar() {
               <SidebarTooltip key={href} label={label} disabled={!collapsed}>
                 <Link
                   href={href}
+                  onClick={onNavigate}
                   prefetch={false}
                   aria-label={label}
                   aria-current={pathname === href ? "page" : undefined}
@@ -138,54 +154,58 @@ export default function Sidebar() {
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  {!collapsed && <span className="translate-y-px leading-none">{label}</span>}
+                  {!collapsed && (
+                    <span className="translate-y-px leading-none">{label}</span>
+                  )}
                 </Link>
               </SidebarTooltip>
             ))}
           </nav>
-          <div className="flex w-full min-w-0 items-center">
-            <UserButton
-              showName={!collapsed}
-              appearance={{
-                elements: {
-                  rootBox: { width: "100%", minWidth: 0 },
-                  userButtonTrigger: {
-                    width: "100%",
-                    padding: collapsed ? "4px" : "6px 8px",
-                    borderRadius: "var(--radius-md)",
-                    color: "var(--sidebar-foreground)",
-                    "&:hover": {
-                      backgroundColor: "var(--sidebar-accent)",
-                      color: "var(--sidebar-accent-foreground)",
+          {!mobile && (
+            <div className="flex w-full min-w-0 items-center">
+              <UserButton
+                showName={!collapsed}
+                appearance={{
+                  elements: {
+                    rootBox: { width: "100%", minWidth: 0 },
+                    userButtonTrigger: {
+                      width: "100%",
+                      padding: collapsed ? "4px" : "6px 8px",
+                      borderRadius: "var(--radius-md)",
+                      color: "var(--sidebar-foreground)",
+                      "&:hover": {
+                        backgroundColor: "var(--sidebar-accent)",
+                        color: "var(--sidebar-accent-foreground)",
+                      },
+                    },
+                    userButtonBox: {
+                      width: "100%",
+                      minWidth: 0,
+                      flexDirection: "row-reverse",
+                      justifyContent: collapsed ? "center" : "flex-end",
+                      gap: "8px",
+                    },
+                    userButtonAvatarBox: {
+                      width: "24px",
+                      height: "24px",
+                      flexShrink: 0,
+                    },
+                    userButtonOuterIdentifier: {
+                      padding: 0,
+                      minWidth: 0,
+                      fontSize: "14px",
+                      lineHeight: "1",
+                      transform: "translateY(1px)",
+                      textAlign: "left",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
                     },
                   },
-                  userButtonBox: {
-                    width: "100%",
-                    minWidth: 0,
-                    flexDirection: "row-reverse",
-                    justifyContent: collapsed ? "center" : "flex-end",
-                    gap: "8px",
-                  },
-                  userButtonAvatarBox: {
-                    width: "24px",
-                    height: "24px",
-                    flexShrink: 0,
-                  },
-                  userButtonOuterIdentifier: {
-                    padding: 0,
-                    minWidth: 0,
-                    fontSize: "14px",
-                    lineHeight: "1",
-                    transform: "translateY(1px)",
-                    textAlign: "left",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  },
-                },
-              }}
-            />
-          </div>
+                }}
+              />
+            </div>
+          )}
         </footer>
       </aside>
     </Tooltip.Provider>

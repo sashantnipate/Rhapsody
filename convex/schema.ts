@@ -8,4 +8,10 @@ export default defineSchema({
     email: v.optional(v.string()),
     name: v.optional(v.string()),
   }).index("by_clerkId", ["clerkId"]),
+  workspaces: defineTable({
+    userId: v.id("users"),
+    imageUrl: v.string(),
+    modelUrl: v.optional(v.string()),
+    errorMessage: v.optional(v.string()),
+  }).index("by_userId", ["userId"]),
 })
