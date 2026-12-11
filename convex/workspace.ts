@@ -148,6 +148,33 @@ export const markImageReady = internalMutation({
   },
 })
 
+// Keep callable for removeBackground actions started before markImageReady was
+// introduced. Remove only in a later deploy after those executions have drained.
+export const update = internalMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    status: v.union(
+      schema.doc("workspaces").fields.status,
+      v.literal("generating"),
+      v.literal("completed")
+    ),
+    objectKey: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    if (args.objectKey !== getWorkspaceImageKey(args.workspaceId)) {
+      throw new ConvexError("Invalid workspace image key.")
+    }
+    const result: null = await ctx.runMutation(
+      internal.workspace.markImageReady,
+      {
+        workspaceId: args.workspaceId,
+      }
+    )
+    return result
+  },
+})
+
 async function sendToModal(
   image: Blob,
   workspaceId: Id<"workspaces">
