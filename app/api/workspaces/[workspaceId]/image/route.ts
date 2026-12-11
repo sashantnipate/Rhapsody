@@ -5,7 +5,9 @@ import { ConvexError } from "convex/values"
 
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { createImageThumbnail } from "@/lib/imageThumbnail"
 import { getR2Object } from "@/lib/r2"
+import { getWorkspaceImageKey, isWorkspaceImageReady } from "@/shared/workspace"
 
 export const runtime = "nodejs"
 
@@ -34,21 +36,33 @@ export async function GET(
       { workspaceId: workspaceId as Id<"workspaces"> },
       { token }
     )
-    if (!workspace.imageKey) {
+    if (!isWorkspaceImageReady(workspace)) {
       return Response.json(
         { error: "Image is not ready yet." },
         { status: 404 }
       )
     }
 
-    const image = await getR2Object(workspace.imageKey, request.signal)
+    const image = await getR2Object(
+      getWorkspaceImageKey(workspace._id),
+      request.signal
+    )
     if (!image.Body) {
       return Response.json({ error: "Image not found." }, { status: 404 })
     }
 
-    return new Response(image.Body.transformToWebStream(), {
+    const thumbnail = new URL(request.url).searchParams.get("thumbnail") === "1"
+    const body = thumbnail
+      ? new Uint8Array(
+          await createImageThumbnail(await image.Body.transformToByteArray())
+        )
+      : image.Body.transformToWebStream()
+
+    return new Response(body, {
       headers: {
-        "Content-Type": image.ContentType ?? "image/png",
+        "Content-Type": thumbnail
+          ? "image/webp"
+          : (image.ContentType ?? "image/png"),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

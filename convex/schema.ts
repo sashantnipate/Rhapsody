@@ -11,16 +11,22 @@ export default defineSchema({
   workspaces: defineTable({
     userId: v.id("users"),
     name: v.string(),
-    imageKey: v.optional(v.string()),
-    modelKey: v.optional(v.string()),
     status: v.union(
       v.literal("draft"),
       v.literal("removing_background"),
       v.literal("image_ready"),
+      v.literal("failed")
+    ),
+    errorMessage: v.optional(v.string()),
+  }).index("by_userId", ["userId"]),
+  models: defineTable({
+    workspaceId: v.id("workspaces"),
+    status: v.union(
+      v.literal("queued"),
       v.literal("generating"),
       v.literal("completed"),
       v.literal("failed")
     ),
     errorMessage: v.optional(v.string()),
-  }).index("by_userId", ["userId"]),
+  }).index("by_workspaceId", ["workspaceId"]),
 })
