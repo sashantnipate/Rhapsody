@@ -3,7 +3,7 @@
 import { ArrowRight, Images, ImageOff, LoaderCircle } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -32,10 +32,31 @@ const statusLabels: Record<Doc<"workspaces">["status"], string> = {
   failed: "Image processing failed",
 }
 
+const maxThumbnailRetries = 2
+
 function CreationCard({ workspace }: { workspace: Doc<"workspaces"> }) {
   const [imageFailed, setImageFailed] = useState(false)
+  const [imageAttempt, setImageAttempt] = useState(0)
   const imageReady = isWorkspaceImageReady(workspace)
   const processing = workspace.status === "removing_background"
+  const retrying = imageFailed && imageAttempt < maxThumbnailRetries
+  const imageUrl = getWorkspaceImageUrl(workspace._id, "thumbnail")
+  const imageSrc = imageAttempt ? `${imageUrl}&retry=${imageAttempt}` : imageUrl
+
+  useEffect(() => {
+    if (!imageReady || !imageFailed || imageAttempt >= maxThumbnailRetries)
+      return
+
+    const timeout = window.setTimeout(
+      () => {
+        setImageAttempt(imageAttempt + 1)
+        setImageFailed(false)
+      },
+      1000 * 2 ** imageAttempt
+    )
+
+    return () => window.clearTimeout(timeout)
+  }, [imageReady, imageFailed, imageAttempt])
 
   return (
     <Link
@@ -47,7 +68,8 @@ function CreationCard({ workspace }: { workspace: Doc<"workspaces"> }) {
           <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-muted">
             {imageReady && !imageFailed ? (
               <Image
-                src={getWorkspaceImageUrl(workspace._id, "thumbnail")}
+                key={imageSrc}
+                src={imageSrc}
                 alt=""
                 fill
                 unoptimized
@@ -55,7 +77,7 @@ function CreationCard({ workspace }: { workspace: Doc<"workspaces"> }) {
                 className="object-contain p-4 transition-transform group-hover:scale-105 motion-reduce:transition-none"
                 onError={() => setImageFailed(true)}
               />
-            ) : processing ? (
+            ) : processing || retrying ? (
               <LoaderCircle
                 aria-hidden="true"
                 className="size-8 animate-spin text-muted-foreground motion-reduce:animate-none"
@@ -73,9 +95,11 @@ function CreationCard({ workspace }: { workspace: Doc<"workspaces"> }) {
             {workspace.name}
           </CardTitle>
           <CardDescription>
-            {imageFailed
-              ? "Thumbnail unavailable"
-              : statusLabels[workspace.status]}
+            {retrying
+              ? "Retrying thumbnail"
+              : imageFailed
+                ? "Thumbnail unavailable"
+                : statusLabels[workspace.status]}
           </CardDescription>
         </CardHeader>
       </Card>
