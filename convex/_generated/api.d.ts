@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as http from "../http.js";
 import type * as users from "../users.js";
 import type * as verifyAuth from "../verifyAuth.js";
 import type * as workspace from "../workspace.js";
@@ -19,6 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  http: typeof http;
   users: typeof users;
   verifyAuth: typeof verifyAuth;
   workspace: typeof workspace;

@@ -18,6 +18,7 @@ import { usePathname } from "next/navigation"
 import { useState, type ReactElement } from "react"
 
 import { Button } from "@/components/ui/button"
+import CreateDialog from "@/features/workspace/components/CreateDialog"
 import { cn } from "@/lib/utils"
 
 const navigationItems = [
@@ -63,6 +64,7 @@ export default function Sidebar({
   onNavigate?: () => void
 }) {
   const [desktopCollapsed, setCollapsed] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
   const collapsed = !mobile && desktopCollapsed
   const pathname = usePathname()
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar"
@@ -110,6 +112,8 @@ export default function Sidebar({
             variant="outline"
             size={collapsed ? "icon" : "lg"}
             aria-label="New Generation"
+            aria-haspopup="dialog"
+            onClick={() => setCreateOpen(true)}
             className={cn("cursor-pointer", !collapsed && "w-full")}
           >
             <Plus data-icon="inline-start" aria-hidden="true" />
@@ -208,6 +212,7 @@ export default function Sidebar({
           )}
         </footer>
       </aside>
+      <CreateDialog open={createOpen} onOpenChange={setCreateOpen} />
     </Tooltip.Provider>
   )
 }

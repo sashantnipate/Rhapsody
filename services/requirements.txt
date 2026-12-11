@@ -1,0 +1,6 @@
+modal==1.7.0
+python-dotenv
+requests
+aiohttp>=3.12,<4
+boto
+python-multipart
