@@ -4,8 +4,9 @@ import {
 } from "convex/server"
 import { ConvexError, v } from "convex/values"
 
+import { getWorkspaceImageKey } from "../shared/workspace"
 import { internal } from "./_generated/api"
-import type { Doc, Id } from "./_generated/dataModel"
+import type { Id } from "./_generated/dataModel"
 import {
   type ActionCtx,
   env,
@@ -18,7 +19,6 @@ import { verifyAuth, verifyWorkspace } from "./verifyAuth"
 
 const backgroundRequestTimeoutMs = 1.5 * 60 * 1000 // 1.5 minutes.
 const sourceImageLifetimeMs = 5 * 60 * 1000 // 5 minutes from upload.
-const workspaceStatus = schema.doc("workspaces").fields.status
 
 // Store the upload before responding so the scheduled action can read it
 // independently of the HTTP request and browser navigation.
@@ -50,8 +50,6 @@ export const create = internalMutation({
     const workspaceId = await ctx.db.insert("workspaces", {
       userId,
       name: "Untitled generation",
-      imageKey: "",
-      modelKey: "",
       status: "removing_background",
     })
     // Creation and scheduling commit together; only IDs enter the job arguments.
@@ -92,8 +90,10 @@ export const removeBackground = internalAction({
       const image = await ctx.storage.get(args.storageId)
       if (!image) throw new Error("Workspace source image not found.")
 
-      const result = await sendToModal(image, args.workspaceId)
-      await ctx.runMutation(internal.workspace.update, result)
+      await sendToModal(image, args.workspaceId)
+      await ctx.runMutation(internal.workspace.markImageReady, {
+        workspaceId: args.workspaceId,
+      })
     } catch (error) {
       console.error(
         "Workspace background removal failed",
@@ -133,33 +133,52 @@ export const markFailed = internalMutation({
   },
 })
 
-export const update = internalMutation({
-  args: {
-    workspaceId: v.id("workspaces"),
-    status: workspaceStatus,
-    objectKey: v.string(),
-  },
+export const markImageReady = internalMutation({
+  args: { workspaceId: v.id("workspaces") },
   returns: v.null(),
   handler: async (ctx, args) => {
     const workspace = await ctx.db.get("workspaces", args.workspaceId)
     if (!workspace) throw new ConvexError("Workspace not found.")
 
     await ctx.db.patch("workspaces", args.workspaceId, {
-      status: args.status,
-      imageKey: args.objectKey,
+      status: "image_ready",
+      errorMessage: undefined,
     })
     return null
+  },
+})
+
+// Keep callable for removeBackground actions started before markImageReady was
+// introduced. Remove only in a later deploy after those executions have drained.
+export const update = internalMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    status: v.union(
+      schema.doc("workspaces").fields.status,
+      v.literal("generating"),
+      v.literal("completed")
+    ),
+    objectKey: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    if (args.objectKey !== getWorkspaceImageKey(args.workspaceId)) {
+      throw new ConvexError("Invalid workspace image key.")
+    }
+    const result: null = await ctx.runMutation(
+      internal.workspace.markImageReady,
+      {
+        workspaceId: args.workspaceId,
+      }
+    )
+    return result
   },
 })
 
 async function sendToModal(
   image: Blob,
   workspaceId: Id<"workspaces">
-): Promise<{
-  workspaceId: Id<"workspaces">
-  status: Doc<"workspaces">["status"]
-  objectKey: string
-}> {
+): Promise<void> {
   const url = env.BACKGROUND_URL
   const key = env.MODAL_KEY
   const secret = env.MODAL_SECRET
@@ -172,6 +191,8 @@ async function sendToModal(
   const form = new FormData()
   form.append("file", image)
   form.append("workspace_id", workspaceId)
+  const objectKey = getWorkspaceImageKey(workspaceId)
+  form.append("object_key", objectKey)
 
   const response = await fetch(url, {
     method: "POST",
@@ -192,18 +213,12 @@ async function sendToModal(
     !("workspace_id" in result) ||
     result.workspace_id !== workspaceId ||
     !("status" in result) ||
-    !workspaceStatus.members.some(({ value }) => value === result.status) ||
+    // Accept the previous service response until Modal is redeployed.
+    (result.status !== "image_ready" && result.status !== "completed") ||
     !("object_key" in result) ||
-    typeof result.object_key !== "string" ||
-    !result.object_key.trim()
+    result.object_key !== objectKey
   ) {
     throw new Error("Invalid background-removal response.")
-  }
-
-  return {
-    workspaceId,
-    status: result.status as Doc<"workspaces">["status"],
-    objectKey: result.object_key,
   }
 }
 

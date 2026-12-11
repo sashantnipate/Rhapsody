@@ -25,6 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { Id } from "@/convex/_generated/dataModel"
 import CreateDialog from "@/features/workspace/components/CreateDialog"
 import { useGetWorkspace } from "@/features/workspace/hook/useWorkspace"
+import { getWorkspaceImageUrl, isWorkspaceImageReady } from "@/shared/workspace"
 
 import styles from "./WorkspaceSidebar.module.css"
 
@@ -175,8 +176,8 @@ export default function WorkspaceSidebar({
   workspaceId: Id<"workspaces">
 }) {
   const workspace = useGetWorkspace(workspaceId)
-  const imageUrl = workspace?.imageKey
-    ? `/api/workspaces/${encodeURIComponent(workspaceId)}/image?v=${encodeURIComponent(workspace.imageKey)}`
+  const imageUrl = isWorkspaceImageReady(workspace)
+    ? getWorkspaceImageUrl(workspaceId, "thumbnail")
     : undefined
   const id = useId()
   const [loadedImageUrl, setLoadedImageUrl] = useState("")

@@ -139,12 +139,13 @@ class BackgroundRemovalService:
     def remove_background(
         self,
         file: UploadFile = File(...),
-        workspace_id: str = Form(...)
+        workspace_id: str = Form(...),
+        object_key: str = Form(...)
     ):
         """
         Remove the original image background,
-        store the processed PNG in R2 and return
-        its permanent object key.
+        store the processed PNG at the object key supplied
+        by the authenticated backend.
         """
 
         import re
@@ -167,6 +168,13 @@ class BackgroundRemovalService:
             raise HTTPException(
                 status_code=400,
                 detail="Invalid workspace ID."
+            )
+
+        # The authenticated backend owns the storage path convention.
+        if not object_key.strip() or len(object_key.encode("utf-8")) > 1024:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid object key."
             )
 
 
@@ -205,12 +213,6 @@ class BackgroundRemovalService:
 
         inference_time = (
             time.perf_counter() - inference_start
-        )
-
-
-        # Construct the permanent storage path.
-        object_key = (
-            f"workspaces/{workspace_id}/input.png"
         )
 
 
@@ -253,7 +255,7 @@ class BackgroundRemovalService:
         # Return metadata for the backend to save in Convex.
         return {
             "workspace_id": workspace_id,
-            "status": "completed",
+            "status": "image_ready",
             "object_key": object_key,
             "inference_time": round(inference_time, 3),
             "upload_time": round(upload_time, 3),
