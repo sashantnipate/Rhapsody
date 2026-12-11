@@ -1,8 +1,10 @@
 import { ClerkProvider } from "@clerk/nextjs"
 import type { Metadata } from "next"
 import { Poppins, Roboto_Mono } from "next/font/google"
+import { Toaster } from "sonner"
 
 import "./globals.css"
+import { UserData } from "@/components/auth/user-data"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ConvexClientProvider } from "@/lib/convexAuth"
 
@@ -38,8 +40,12 @@ export default function RootLayout({
           signInFallbackRedirectUrl="/home"
           signUpFallbackRedirectUrl="/home"
         >
-          <ThemeProvider forcedTheme="light" enableSystem={false}>
-            <ConvexClientProvider>{children}</ConvexClientProvider>
+          <ThemeProvider defaultTheme="light" enableSystem={false}>
+            <ConvexClientProvider>
+              <UserData />
+              {children}
+            </ConvexClientProvider>
+            <Toaster />
           </ThemeProvider>
         </ClerkProvider>
       </body>

@@ -1,0 +1,32 @@
+# Neural network execution and image preprocessing
+torch==2.5.1
+torchvision==0.20.1
+
+# Pretrained model loading
+transformers==4.51.3
+huggingface-hub>=0.30,<1.0
+accelerate
+
+# BiRefNet architecture dependencies
+timm
+einops
+kornia
+
+# Image processing and numerical operations
+numpy<2
+Pillow
+scipy
+scikit-image
+opencv-python-headless<4.12
+
+# Utilities used by the upstream implementation
+tqdm
+prettytable
+tabulate
+
+# HTTP endpoint and multipart image uploads
+fastapi
+python-multipart
+
+# Cloudflare R2 storage
+boto3==1.44.22

@@ -171,3 +171,21 @@
     @apply bg-background text-foreground;
   }
 }
+
+.workspace-settings {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 20%, transparent) transparent;
+}
+
+.workspace-settings::-webkit-scrollbar {
+  width: 4px;
+}
+
+.workspace-settings::-webkit-scrollbar-thumb {
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--muted-foreground) 20%, transparent);
+}
+
+.workspace-settings::-webkit-scrollbar-track {
+  background: transparent;
+}

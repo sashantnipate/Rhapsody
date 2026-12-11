@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values"
 
-import type { Id } from "./_generated/dataModel"
+import type { Doc, Id } from "./_generated/dataModel"
 import type { QueryCtx } from "./_generated/server"
 
 export async function verifyAuth(ctx: QueryCtx): Promise<Id<"users">> {
@@ -24,3 +24,18 @@ export async function verifyAuth(ctx: QueryCtx): Promise<Id<"users">> {
 
   return user._id
 }
+
+// Pass the user ID returned by verifyAuth(ctx), never a client-supplied user ID.
+export async function verifyWorkspace(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  workspaceId: Id<"workspaces">
+): Promise<Doc<"workspaces">> {
+  const workspace = await ctx.db.get("workspaces", workspaceId)
+  if (!workspace || workspace.userId !== userId) {
+    throw new ConvexError("Workspace not found or you do not have access.")
+  }
+
+  return workspace
+}
+

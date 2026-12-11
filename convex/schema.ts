@@ -10,8 +10,17 @@ export default defineSchema({
   }).index("by_clerkId", ["clerkId"]),
   workspaces: defineTable({
     userId: v.id("users"),
-    imageUrl: v.string(),
-    modelUrl: v.optional(v.string()),
+    name: v.string(),
+    imageKey: v.optional(v.string()),
+    modelKey: v.optional(v.string()),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("removing_background"),
+      v.literal("image_ready"),
+      v.literal("generating"),
+      v.literal("completed"),
+      v.literal("failed")
+    ),
     errorMessage: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
 })
