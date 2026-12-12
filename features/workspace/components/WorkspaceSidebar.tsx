@@ -26,6 +26,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import CreateDialog from "@/features/workspace/components/CreateDialog"
 import { useGetWorkspace } from "@/features/workspace/hook/useWorkspace"
 import { getWorkspaceImageUrl, isWorkspaceImageReady } from "@/shared/workspace"
+import { defaultGenerationSettings, type GenerationSettings } from "@/shared/generation"
 
 import styles from "./WorkspaceSidebar.module.css"
 
@@ -113,15 +114,20 @@ function NumericSetting({
   max,
   step = 1,
   defaultValue,
+  value,
+  onValueChange,
+  disabled = false,
 }: {
   label: string
   min: number
   max: number
   step?: number
   defaultValue: number
+  value: number
+  onValueChange: (value: number) => void
+  disabled?: boolean
 }) {
   const id = useId()
-  const [value, setValue] = useState(defaultValue)
 
   return (
     <Field className="gap-2">
@@ -135,10 +141,11 @@ function NumericSetting({
             max={max}
             step={step}
             value={value}
+            disabled={disabled}
             onChange={(event) => {
               const next = event.target.valueAsNumber
               if (Number.isFinite(next))
-                setValue(Math.min(max, Math.max(min, next)))
+                onValueChange(Math.min(max, Math.max(min, next)))
             }}
           />
           <InputGroupAddon align="inline-end">
@@ -146,7 +153,8 @@ function NumericSetting({
               size="icon-xs"
               className="cursor-pointer"
               aria-label={`Reset ${label.toLowerCase()}`}
-              onClick={() => setValue(defaultValue)}
+              disabled={disabled}
+              onClick={() => onValueChange(defaultValue)}
             >
               <RotateCcw aria-hidden="true" />
             </InputGroupButton>
@@ -159,8 +167,9 @@ function NumericSetting({
         max={max}
         step={step}
         value={[value]}
+        disabled={disabled}
         className="w-full cursor-pointer py-2 [&_[data-slot=slider-range]]:h-full [&_[data-slot=slider-thumb]]:cursor-pointer [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:w-full"
-        onValueChange={(next) => setValue(Array.isArray(next) ? next[0] : next)}
+        onValueChange={(next) => onValueChange(Array.isArray(next) ? next[0] : next)}
       />
       <div className="flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
         <span>{min}</span>
@@ -172,8 +181,14 @@ function NumericSetting({
 
 export default function WorkspaceSidebar({
   workspaceId,
+  onGenerate,
+  isSubmitting,
+  hasPendingRequest,
 }: {
   workspaceId: Id<"workspaces">
+  onGenerate: (settings: GenerationSettings, randomize: boolean) => void
+  isSubmitting: boolean
+  hasPendingRequest: boolean
 }) {
   const workspace = useGetWorkspace(workspaceId)
   const imageUrl = isWorkspaceImageReady(workspace)
@@ -184,7 +199,9 @@ export default function WorkspaceSidebar({
   const [failedImageUrl, setFailedImageUrl] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
   const notifiedFailure = useRef("")
-  const [resolution, setResolution] = useState(["1024"])
+  const [settings, setSettings] = useState(defaultGenerationSettings)
+  const [randomize, setRandomize] = useState(true)
+  const settingsLocked = isSubmitting || hasPendingRequest
   const imageProcessing = workspace?.status === "removing_background"
   const imageMissing =
     !!workspace &&
@@ -270,9 +287,10 @@ export default function WorkspaceSidebar({
             <ToggleGroup
               aria-labelledby={`${id}-resolution`}
               variant="outline"
-              value={resolution}
+              value={[String(settings.resolution)]}
+              disabled={settingsLocked}
               onValueChange={(next) => {
-                if (next.length) setResolution(next)
+                if (next.length) setSettings(previous => ({ ...previous, resolution: Number(next[0]) as GenerationSettings["resolution"] }))
               }}
               className="w-full"
             >
@@ -292,12 +310,17 @@ export default function WorkspaceSidebar({
             min={0}
             max={2147483647}
             defaultValue={0}
+            value={settings.seed}
+            onValueChange={seed => setSettings(previous => ({ ...previous, seed }))}
+            disabled={settingsLocked}
           />
           <Field orientation="horizontal">
             <Checkbox
               id={`${id}-randomize`}
               className="cursor-pointer"
-              defaultChecked
+              checked={randomize}
+              onCheckedChange={setRandomize}
+              disabled={settingsLocked}
             />
             <FieldLabel htmlFor={`${id}-randomize`} className="cursor-pointer">
               Randomize Seed
@@ -309,6 +332,9 @@ export default function WorkspaceSidebar({
             max={500000}
             step={10000}
             defaultValue={300000}
+            value={settings.decimationTarget}
+            onValueChange={decimationTarget => setSettings(previous => ({ ...previous, decimationTarget }))}
+            disabled={settingsLocked}
           />
           <NumericSetting
             label="Texture Size"
@@ -316,14 +342,19 @@ export default function WorkspaceSidebar({
             max={4096}
             step={1024}
             defaultValue={2048}
+            value={settings.textureSize}
+            onValueChange={textureSize => setSettings(previous => ({ ...previous, textureSize }))}
+            disabled={settingsLocked}
           />
         </FieldGroup>
       </div>
       <Separator />
       <footer className="flex shrink-0 flex-col p-3">
-        <Button size="lg" className="w-full enabled:cursor-pointer" disabled>
-          <Box data-icon="inline-start" aria-hidden="true" />
-          Generate GLB
+        <Button size="lg" className="w-full enabled:cursor-pointer"
+          disabled={isSubmitting || !isWorkspaceImageReady(workspace) || imageMissing}
+          onClick={() => onGenerate(settings, randomize)}>
+          {isSubmitting ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Box data-icon="inline-start" aria-hidden="true" />}
+          {isSubmitting ? "Submitting…" : hasPendingRequest ? "Retry submission" : "Generate GLB"}
         </Button>
       </footer>
       <CreateDialog open={createOpen} onOpenChange={setCreateOpen} />

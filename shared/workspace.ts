@@ -28,3 +28,7 @@ export function isWorkspaceImageReady(
 ) {
   return workspace?.status === "image_ready"
 }
+
+export function getModelDownloadUrl(modelId: Id<"models">) {
+  return `/api/models/${encodeURIComponent(modelId)}/download`
+}
