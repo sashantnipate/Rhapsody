@@ -1,0 +1,422 @@
+.activity {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  isolation: isolate;
+  color: var(--primary);
+}
+.queueScene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.queueBox {
+  animation: queue-advance 6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+.queueFloat {
+  animation: queue-float 1s ease-in-out infinite;
+}
+.queueTrack {
+  animation: track-flow 1s linear infinite;
+}
+.particleHalo {
+  position: absolute;
+  inset: 12% 20%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in oklch, var(--primary) 12%, transparent),
+    transparent 70%
+  );
+}
+.particleStage {
+  position: absolute;
+  inset: 0;
+  perspective: 650px;
+}
+.particleSculpture {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  transform-style: preserve-3d;
+  animation: sculpture-turn 12s ease-in-out infinite alternate;
+}
+.modelDot {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: var(--dot-opacity);
+  transform: translate3d(var(--x), var(--y), var(--z));
+  animation: particle-assemble 6s ease-in-out var(--delay) infinite both;
+}
+.modelDot:nth-child(5n) {
+  background: var(--secondary);
+}
+.particleFloor {
+  position: absolute;
+  bottom: 5%;
+  left: 25%;
+  width: 50%;
+  height: 12%;
+  border: 1px solid color-mix(in oklch, var(--primary) 18%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in oklch, var(--primary) 8%, transparent),
+    transparent 70%
+  );
+}
+.propertiesMenu {
+  min-width: 180px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms,
+    transform 120ms;
+}
+.propertiesMenu[data-starting-style],
+.propertiesMenu[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.propertiesItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  font-size: 0.875rem;
+  cursor: pointer;
+  outline: none;
+}
+.propertiesItem[data-highlighted] {
+  background: var(--muted);
+}
+.propertiesItem svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
+@keyframes queue-advance {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  12%,
+  16.66% {
+    transform: translateX(64px);
+    opacity: 1;
+  }
+  28.66%,
+  33.33% {
+    transform: translateX(128px);
+    opacity: 1;
+  }
+  45.33%,
+  50% {
+    transform: translateX(192px);
+    opacity: 1;
+  }
+  62%,
+  66.66% {
+    transform: translateX(256px);
+    opacity: 1;
+  }
+  78.66%,
+  83.33% {
+    transform: translateX(320px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(384px);
+    opacity: 0;
+  }
+}
+@keyframes queue-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes track-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+@keyframes sculpture-turn {
+  from {
+    transform: rotateX(24deg) rotateY(-32deg) rotateZ(-20deg);
+  }
+  to {
+    transform: rotateX(-16deg) rotateY(32deg) rotateZ(30deg);
+  }
+}
+@keyframes particle-assemble {
+  0%,
+  8% {
+    transform: translate3d(var(--scatter-x), var(--scatter-y), var(--scatter-z))
+      scale(0.4);
+    opacity: 0.05;
+  }
+  32%,
+  74% {
+    transform: translate3d(var(--x), var(--y), var(--z)) scale(1);
+    opacity: var(--dot-opacity);
+  }
+  94%,
+  100% {
+    transform: translate3d(var(--scatter-x), var(--scatter-y), var(--scatter-z))
+      scale(0.4);
+    opacity: 0.05;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .queueBox,
+  .queueFloat,
+  .queueTrack,
+  .particleSculpture,
+  .modelDot {
+    animation: none;
+  }
+  .queueBox {
+    opacity: 0;
+  }
+  .queueBox:nth-of-type(1) {
+    transform: translateX(64px);
+    opacity: 1;
+  }
+  .queueBox:nth-of-type(2) {
+    transform: translateX(128px);
+    opacity: 1;
+  }
+  .queueBox:nth-of-type(3) {
+    transform: translateX(192px);
+    opacity: 1;
+  }
+  .queueBox:nth-of-type(4) {
+    transform: translateX(256px);
+    opacity: 1;
+  }
+  .particleSculpture {
+    transform: rotateX(24deg) rotateY(-32deg) rotateZ(-20deg);
+  }
+  .propertiesMenu {
+    transition: none;
+  }
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.mobileHeader {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+.mobileTabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-xl);
+  background: var(--muted);
+}
+.mobileTab {
+  flex: 1;
+  padding: 8px 16px;
+  border-radius: var(--radius-lg);
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.mobileTab[data-active] {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+}
+.mobileTab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.settingsPanel,
+.previewPanel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  outline: none;
+}
+.settingsPanel[hidden],
+.previewPanel[hidden] {
+  display: none;
+}
+@media (min-width: 768px) {
+  .workspace {
+    flex-direction: row;
+  }
+  .mobileHeader {
+    display: none;
+  }
+  .settingsPanel,
+  .settingsPanel[hidden] {
+    display: flex;
+    flex: 0 0 320px;
+  }
+  .previewPanel,
+  .previewPanel[hidden] {
+    display: flex;
+  }
+}
+.loadingStage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--background);
+}
+.magicAura {
+  position: absolute;
+  inset: -40%;
+  background:
+    radial-gradient(
+      ellipse at 45% 45%,
+      color-mix(in oklch, var(--primary) 24%, transparent),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 65% 60%,
+      color-mix(in oklch, var(--secondary) 18%, transparent),
+      transparent 40%
+    );
+  animation: aura-drift 10s ease-in-out infinite alternate;
+}
+.magicRing,
+.magicRingOuter {
+  position: absolute;
+  width: min(65vw, 380px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 40px color-mix(in oklch, var(--primary) 8%, transparent),
+    inset 0 0 40px color-mix(in oklch, var(--primary) 8%, transparent);
+  animation: spell-orbit 16s linear infinite;
+}
+.magicRing::before,
+.magicRingOuter::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 16px var(--primary);
+}
+.magicRingOuter {
+  width: min(82vw, 490px);
+  border-style: dashed;
+  opacity: 0.5;
+  animation-direction: reverse;
+  animation-duration: 28s;
+}
+.sparkField {
+  position: absolute;
+  inset: 0;
+}
+.spark {
+  position: absolute;
+  left: var(--spark-x);
+  top: var(--spark-y);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 10px var(--primary);
+  animation: spark-rise 5s ease-in-out var(--spark-delay) infinite both;
+}
+.spark:nth-child(3n) {
+  background: var(--secondary);
+}
+.loadingSculpture {
+  width: min(75vw, 400px);
+  pointer-events: none;
+}
+.loadingCaption {
+  position: absolute;
+  bottom: 10%;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+@keyframes aura-drift {
+  from {
+    transform: translate(-3%, -3%) scale(0.9);
+  }
+  to {
+    transform: translate(4%, 3%) scale(1.15);
+  }
+}
+@keyframes spell-orbit {
+  from {
+    transform: rotateX(55deg) rotate(-20deg);
+  }
+  to {
+    transform: rotateX(55deg) rotate(340deg);
+  }
+}
+@keyframes spark-rise {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(30px) scale(0.3);
+  }
+  40%,
+  60% {
+    opacity: 0.8;
+    transform: translateY(-20px) scale(1);
+  }
+  90% {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .magicAura,
+  .magicRing,
+  .magicRingOuter,
+  .spark {
+    animation: none;
+  }
+  .magicRing,
+  .magicRingOuter {
+    transform: rotateX(55deg) rotate(-20deg);
+  }
+  .spark {
+    opacity: 0.4;
+  }
+}

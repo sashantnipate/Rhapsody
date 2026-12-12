@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 
 import type { Id } from "@/convex/_generated/dataModel"
-import WorkspaceSidebar from "@/features/workspace/components/WorkspaceSidebar"
+import WorkspaceGeneration from "@/features/workspace/components/WorkspaceGeneration"
 
 export default async function WorkspacePage({
   params,
@@ -18,13 +18,9 @@ export default async function WorkspacePage({
 
   return (
     <main className="flex h-[calc(100dvh-3.5rem)] min-h-0 min-w-0 flex-none flex-col overflow-hidden md:h-dvh md:flex-row">
-      <WorkspaceSidebar
+      <WorkspaceGeneration
         key={workspaceId}
         workspaceId={workspaceId as Id<"workspaces">}
-      />
-      <section
-        aria-label="3D preview"
-        className="hidden min-w-0 flex-1 bg-muted/20 md:block"
       />
     </main>
   )

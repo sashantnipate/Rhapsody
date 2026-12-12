@@ -21,6 +21,15 @@ export default defineSchema({
   }).index("by_userId", ["userId"]),
   models: defineTable({
     workspaceId: v.id("workspaces"),
+    // Optional for pre-TRELLIS rows; generate always supplies these fields.
+    requestId: v.optional(v.string()),
+    resolution: v.optional(v.union(v.literal(512), v.literal(1024), v.literal(1536))),
+    seed: v.optional(v.number()),
+    decimationTarget: v.optional(v.number()),
+    textureSize: v.optional(v.number()),
+    modalCallId: v.optional(v.string()),
+    startedAt: v.optional(v.number()),
+    finishedAt: v.optional(v.number()),
     status: v.union(
       v.literal("queued"),
       v.literal("generating"),
@@ -28,5 +37,7 @@ export default defineSchema({
       v.literal("failed")
     ),
     errorMessage: v.optional(v.string()),
-  }).index("by_workspaceId", ["workspaceId"]),
+  })
+    .index("by_workspaceId", ["workspaceId"])
+    .index("by_workspaceId_and_requestId", ["workspaceId", "requestId"]),
 })

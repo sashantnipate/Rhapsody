@@ -34,6 +34,8 @@ type Env = {
   readonly CLERK_JWT_ISSUER_DOMAIN: string;
   readonly MODAL_KEY: string | undefined;
   readonly MODAL_SECRET: string | undefined;
+  readonly TRELLIS_CALLBACK_SECRET: string | undefined;
+  readonly TRELLIS_URL: string | undefined;
 };
 
 /**
