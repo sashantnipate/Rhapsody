@@ -26,7 +26,7 @@ def prepare_image(content):
     if len(xs) == 0:
         raise ValueError("The processed image has no visible foreground.")
     # Fully opaque input uses the entire image bounds; never invokes a second remover.
-    cx, cy = (int(xs.min()) + int(xs.max())) / 2, (int(ys.min()) + int(ys.max())) / 2
+    cx, cy = (int(xs.min()) + int(xs.max()) + 1) / 2, (int(ys.min()) + int(ys.max()) + 1) / 2
     size = max(int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1, 2)
     left, top = int(round(cx - size / 2)), int(round(cy - size / 2))
     cropped = np.asarray(image.crop((left, top, left + size, top + size))).astype(np.float32) / 255

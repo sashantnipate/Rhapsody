@@ -102,18 +102,27 @@ export default function WorkspaceGeneration({
         hidden={!isDesktop && activeView !== "settings"}
         inert={!isDesktop && activeView !== "settings"}
       >
-        <WorkspaceSidebar
-          workspaceId={workspaceId}
-          isSubmitting={generation.isSubmitting}
-          hasPendingRequest={generation.hasPendingRequest}
-          onGenerate={async (settings, randomize) => {
-            const modelId = await generation.submit(settings, randomize)
-            if (modelId) {
-              setSelectedId(modelId)
-              setMobileView("preview")
-            }
-          }}
-        />
+        {generation.error && (
+          <div className="shrink-0 p-3">
+            <Alert variant="destructive">
+              <AlertDescription>{generation.error}</AlertDescription>
+            </Alert>
+          </div>
+        )}
+        <div className="min-h-0 flex-1">
+          <WorkspaceSidebar
+            workspaceId={workspaceId}
+            isSubmitting={generation.isSubmitting}
+            hasPendingRequest={generation.hasPendingRequest}
+            onGenerate={async (settings, randomize) => {
+              const modelId = await generation.submit(settings, randomize)
+              if (modelId) {
+                setSelectedId(modelId)
+                setMobileView("preview")
+              }
+            }}
+          />
+        </div>
       </Tabs.Panel>
       <Tabs.Panel
         value="preview"
@@ -211,13 +220,6 @@ export default function WorkspaceGeneration({
               </Menu.Root>
             </div>
           </div>
-          {generation.error && (
-            <div className="p-3">
-              <Alert variant="destructive">
-                <AlertDescription>{generation.error}</AlertDescription>
-              </Alert>
-            </div>
-          )}
           <Dialog open={propertiesOpen} onOpenChange={setPropertiesOpen}>
             <DialogContent
               finalFocus={menuTriggerRef}

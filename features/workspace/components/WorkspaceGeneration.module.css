@@ -267,6 +267,9 @@
 .previewPanel[hidden] {
   display: none;
 }
+.settingsPanel {
+  flex-direction: column;
+}
 @media (min-width: 768px) {
   .workspace {
     flex-direction: row;

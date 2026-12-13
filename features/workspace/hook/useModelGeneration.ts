@@ -21,14 +21,15 @@ export function useModelGeneration(workspaceId: Id<"workspaces">) {
 
   async function submit(settings: GenerationSettings, randomize: boolean) {
     if (submitting.current) return null
-    const validation = generationSettingsError(settings)
-    if (validation && !pending.current) {
-      setError(validation)
-      return null
-    }
     if (!pending.current) {
       const seed = randomize ? crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648 : settings.seed
-      pending.current = { ...settings, seed, workspaceId, requestId: crypto.randomUUID() }
+      const nextSettings = { ...settings, seed }
+      const validation = generationSettingsError(nextSettings)
+      if (validation) {
+        setError(validation)
+        return null
+      }
+      pending.current = { ...nextSettings, workspaceId, requestId: crypto.randomUUID() }
     }
     submitting.current = true
     setIsSubmitting(true)

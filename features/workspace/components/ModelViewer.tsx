@@ -151,8 +151,10 @@ export default function ModelViewer({
         MeshStandardMaterial,
         {
           color: MeshStandardMaterial["color"]
-          roughness: number
-          metalness: number
+          adjustments: {
+            roughness: { value: number }
+            metalness: { value: number }
+          }
           opacity: number
           transparent: boolean
           depthWrite: boolean
@@ -166,10 +168,34 @@ export default function ModelViewer({
           : [mesh.material]) {
           const pbr = material as MeshStandardMaterial
           if (!pbr.isMeshStandardMaterial || originals.has(pbr)) continue
+          const adjustments = {
+            roughness: { value: 0 },
+            metalness: { value: 0 },
+          }
+          // Offset the sampled PBR values; changing the material factors instead
+          // can saturate at 1 before the texture has been sampled.
+          pbr.onBeforeCompile = (shader) => {
+            shader.uniforms.roughnessAdjustment = adjustments.roughness
+            shader.uniforms.metalnessAdjustment = adjustments.metalness
+            shader.fragmentShader = `
+              uniform float roughnessAdjustment;
+              uniform float metalnessAdjustment;
+            ${shader.fragmentShader}`
+              .replace(
+                "#include <roughnessmap_fragment>",
+                `#include <roughnessmap_fragment>
+                roughnessFactor = clamp(roughnessFactor + roughnessAdjustment, 0.0, 1.0);`
+              )
+              .replace(
+                "#include <metalnessmap_fragment>",
+                `#include <metalnessmap_fragment>
+                metalnessFactor = clamp(metalnessFactor + metalnessAdjustment, 0.0, 1.0);`
+              )
+          }
+          pbr.customProgramCacheKey = () => "rhapsody-pbr-adjustments-v1"
           originals.set(pbr, {
             color: pbr.color.clone(),
-            roughness: pbr.roughness,
-            metalness: pbr.metalness,
+            adjustments,
             opacity: pbr.opacity,
             transparent: pbr.transparent,
             depthWrite: pbr.depthWrite,
@@ -180,16 +206,8 @@ export default function ModelViewer({
         const tint = new THREE.Color(value.tint)
         for (const [material, original] of originals) {
           material.color.copy(original.color).multiply(tint)
-          material.roughness = THREE.MathUtils.clamp(
-            original.roughness + value.roughness,
-            0,
-            1
-          )
-          material.metalness = THREE.MathUtils.clamp(
-            original.metalness + value.metalness,
-            0,
-            1
-          )
+          original.adjustments.roughness.value = value.roughness
+          original.adjustments.metalness.value = value.metalness
           material.opacity = original.opacity * value.opacity
           const transparent = original.transparent || value.opacity < 1
           if (material.transparent !== transparent) {

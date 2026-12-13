@@ -157,8 +157,16 @@ export const claim = internalMutation({
   handler: async (ctx, { modelId, callId }) => {
     const model = await ctx.db.get("models", modelId)
 
-    // No same-record execution retries: a second claim always exits.
-    if (!model?.requestId || model.status !== "queued") {
+    if (!model?.requestId || isFinishedModel(model)) {
+      return false
+    }
+
+    // Recover a lost claim response without allowing another call to take over.
+    if (model.status === "generating") {
+      return model.modalCallId === callId
+    }
+
+    if (model.modalCallId && model.modalCallId !== callId) {
       return false
     }
 
@@ -237,10 +245,9 @@ export const watchdog = internalMutation({
       : now - model._creationTime > QUEUED_JOB_TIMEOUT_MS
 
     if (expired) {
-      await ctx.db.patch("models", modelId, {
-        status: "failed",
-        finishedAt: now,
-        errorMessage: "Generation timed out. You can start a new generation.",
+      await ctx.scheduler.runAfter(0, internal.trellis.reconcile, {
+        modelId,
+        finalCheck: true,
       })
 
       return null
@@ -256,6 +263,38 @@ export const watchdog = internalMutation({
     // Zero delay checks the result as soon as this scheduling transaction commits.
     await ctx.scheduler.runAfter(0, internal.trellis.reconcile, { modelId })
 
+    return null
+  },
+})
+
+// Recheck ownership and the deadline after the final external status request.
+export const timeout = internalMutation({
+  args: {
+    modelId: v.id("models"),
+    callId: v.union(v.string(), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { modelId, callId }) => {
+    const model = await ctx.db.get("models", modelId)
+    if (!model || isFinishedModel(model)) {
+      return null
+    }
+    if ((model.modalCallId ?? null) !== callId) {
+      await ctx.scheduler.runAfter(0, internal.models.watchdog, { modelId })
+      return null
+    }
+
+    const now = Date.now()
+    const expired = model.startedAt !== undefined
+      ? now - model.startedAt > RUNNING_JOB_TIMEOUT_MS
+      : now - model._creationTime > QUEUED_JOB_TIMEOUT_MS
+    if (expired) {
+      await ctx.db.patch("models", modelId, {
+        status: "failed",
+        finishedAt: now,
+        errorMessage: "Generation timed out. You can start a new generation.",
+      })
+    }
     return null
   },
 })

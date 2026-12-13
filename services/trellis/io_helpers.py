@@ -110,8 +110,8 @@ def callback(event, model_id, call_id, object_key=None):
     body = {"event": event, "modelId": model_id, "callId": call_id}
     if object_key is not None:
         body["objectKey"] = object_key
-    # A lost claim response is ambiguous. Never retry it and then assume ownership.
-    attempts = 1 if event == "claim" else 3
+    # Claims are idempotent for the active owning call ID, including lost responses.
+    attempts = 3
     for attempt in range(attempts):
         try:
             response = requests.post(
