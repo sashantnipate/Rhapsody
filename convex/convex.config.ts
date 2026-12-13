@@ -8,6 +8,8 @@ const app = defineApp({
     BACKGROUND_URL: v.optional(v.string()),
     MODAL_KEY: v.optional(v.string()),
     MODAL_SECRET: v.optional(v.string()),
+    TRELLIS_URL: v.optional(v.string()),
+    TRELLIS_CALLBACK_SECRET: v.optional(v.string()),
   },
 })
 app.use(migrations)

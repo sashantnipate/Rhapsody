@@ -1,0 +1,59 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: transparent;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 90vw);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-right: 1px solid var(--border);
+  box-shadow: var(--shadow-xl);
+  font-size: 0.875rem;
+  outline: none;
+  transition: transform 200ms ease-in-out;
+}
+
+.drawer[data-starting-style],
+.drawer[data-ending-style] {
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}
+
+/* Explicit dimensions avoid relying on the shared slider's orientation variants. */
+.slider {
+  width: 100%;
+  padding-block: 8px;
+}
+
+.slider [data-slot="slider-track"] {
+  width: 100%;
+  height: 6px;
+  background: var(--border);
+}
+
+.slider [data-slot="slider-range"] {
+  height: 100%;
+  background: var(--foreground);
+}
+
+.slider [data-slot="slider-thumb"] {
+  border: 2px solid var(--foreground);
+  background: var(--background);
+}
