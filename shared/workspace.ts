@@ -1,11 +1,11 @@
 import type { Id } from "../convex/_generated/dataModel"
 
-function workspacePrefix(workspaceId: Id<"workspaces">) {
-  return `workspaces/${workspaceId}`
+export function getWorkspaceStoragePrefix(workspaceId: Id<"workspaces">) {
+  return `workspaces/${workspaceId}/`
 }
 
 export function getWorkspaceImageKey(workspaceId: Id<"workspaces">) {
-  return `${workspacePrefix(workspaceId)}/input.png`
+  return `${getWorkspaceStoragePrefix(workspaceId)}input.png`
 }
 
 export function getWorkspaceImageUrl(
@@ -20,7 +20,7 @@ export function getWorkspaceModelKey(
   workspaceId: Id<"workspaces">,
   modelId: Id<"models">
 ) {
-  return `${workspacePrefix(workspaceId)}/models/${modelId}/model.glb`
+  return `${getWorkspaceStoragePrefix(workspaceId)}models/${modelId}/model.glb`
 }
 
 export function isWorkspaceImageReady(

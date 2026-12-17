@@ -3,6 +3,7 @@
 import { useId } from "react"
 import { Pencil, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Sheet,
   SheetDescription,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/sheet"
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
@@ -46,7 +48,7 @@ const controls = [
     label: "Opacity",
     min: 0,
     max: 1,
-    hint: "Reduce to make the model transparent.",
+    hint: "Fades the entire model.",
   },
   {
     key: "exposure",
@@ -102,6 +104,24 @@ export default function ModelControls({
               <FieldDescription>
                 Tints the existing texture. White keeps its original colors.
               </FieldDescription>
+            </Field>
+            <Field orientation="horizontal">
+              <Checkbox
+                id={`${id}-texture-transparency`}
+                checked={settings.textureTransparency}
+                onCheckedChange={(checked) =>
+                  onChange({ ...settings, textureTransparency: checked })
+                }
+                aria-describedby={`${id}-texture-transparency-hint`}
+              />
+              <FieldContent>
+                <FieldLabel htmlFor={`${id}-texture-transparency`}>
+                  Glass transparency
+                </FieldLabel>
+                <FieldDescription id={`${id}-texture-transparency-hint`}>
+                  Show transparent areas from the model’s texture.
+                </FieldDescription>
+              </FieldContent>
             </Field>
             {controls.map(({ key, label, min, max, hint }) => (
               <Field key={key}>

@@ -40,4 +40,12 @@ export default defineSchema({
   })
     .index("by_workspaceId", ["workspaceId"])
     .index("by_workspaceId_and_requestId", ["workspaceId", "requestId"]),
+  modelShares: defineTable({
+    modelId: v.id("models"),
+    token: v.string(),
+    expiresAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_modelId", ["modelId"])
+    .index("by_token", ["token"]),
 })

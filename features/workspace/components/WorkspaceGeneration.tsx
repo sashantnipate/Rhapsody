@@ -26,6 +26,7 @@ import { useModelGeneration } from "../hook/useModelGeneration"
 import { getModelDownloadUrl } from "@/shared/workspace"
 import WorkspaceSidebar from "./WorkspaceSidebar"
 import ModelLoading from "./ModelLoading"
+import ModelShareDialog from "./ModelShareDialog"
 import ModelControls from "./model-controls/ModelControls"
 import {
   defaultModelRenderSettings,
@@ -83,6 +84,36 @@ export default function WorkspaceGeneration({
       value={activeView}
       onValueChange={(value) => setMobileView(String(value))}
     >
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b bg-background px-3 py-2 md:col-span-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Box className="size-4 shrink-0" aria-hidden="true" />
+          <label htmlFor="generation-history" className="sr-only">
+            Generation
+          </label>
+          <select
+            id="generation-history"
+            className="min-w-0 rounded-md border bg-background px-2 py-1 text-sm"
+            value={model?._id ?? ""}
+            disabled={!generation.models?.length}
+            onChange={(event) =>
+              setSelectedId(event.target.value as Id<"models">)
+            }
+          >
+            {!generation.models?.length && (
+              <option value="">No models yet</option>
+            )}
+            {generation.models?.map((item, index) => (
+              <option key={item._id} value={item._id}>
+                {index === 0 ? "Latest" : `Previous ${index}`} · {item.status}
+              </option>
+            ))}
+          </select>
+        </div>
+        <ModelShareDialog
+          key={model?._id ?? "empty"}
+          modelId={model?.status === "completed" ? model._id : undefined}
+        />
+      </header>
       {model && (
         <header className={styles.mobileHeader}>
           <Tabs.List className={styles.mobileTabs} aria-label="Workspace view">
@@ -133,32 +164,10 @@ export default function WorkspaceGeneration({
       >
         <section
           aria-label="3D preview"
-          className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/20"
+          className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-muted/20"
         >
-          <div className="flex flex-wrap items-center gap-3 border-b p-3">
-            <Box className="size-4" aria-hidden="true" />
-            <label htmlFor="generation-history" className="text-sm font-medium">
-              Generation
-            </label>
-            <select
-              id="generation-history"
-              className="min-w-0 rounded-md border bg-background px-2 py-1 text-sm"
-              value={model?._id ?? ""}
-              disabled={!generation.models?.length}
-              onChange={(event) =>
-                setSelectedId(event.target.value as Id<"models">)
-              }
-            >
-              {!generation.models?.length && (
-                <option value="">No models yet</option>
-              )}
-              {generation.models?.map((item, index) => (
-                <option key={item._id} value={item._id}>
-                  {index === 0 ? "Latest" : `Previous ${index}`} · {item.status}
-                </option>
-              ))}
-            </select>
-            <div className="ml-auto flex items-center gap-2">
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-end">
+            <div className="pointer-events-auto ml-auto flex items-center gap-2 rounded-lg border bg-background/95 p-1 shadow-sm">
               <ModelControls
                 key={model?._id ?? "empty"}
                 disabled={model?.status !== "completed"}

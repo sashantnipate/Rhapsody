@@ -272,7 +272,9 @@
 }
 @media (min-width: 768px) {
   .workspace {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .mobileHeader {
     display: none;
@@ -280,7 +282,6 @@
   .settingsPanel,
   .settingsPanel[hidden] {
     display: flex;
-    flex: 0 0 320px;
   }
   .previewPanel,
   .previewPanel[hidden] {

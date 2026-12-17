@@ -10,12 +10,14 @@
 
 import type * as http from "../http.js";
 import type * as migrations from "../migrations.js";
+import type * as modelShares from "../modelShares.js";
 import type * as models from "../models.js";
 import type * as trellis from "../trellis.js";
 import type * as trellisHelpers from "../trellisHelpers.js";
 import type * as users from "../users.js";
 import type * as verifyAuth from "../verifyAuth.js";
 import type * as workspace from "../workspace.js";
+import type * as workspaceAssets from "../workspaceAssets.js";
 
 import type {
   ApiFromModules,
@@ -26,12 +28,14 @@ import type {
 declare const fullApi: ApiFromModules<{
   http: typeof http;
   migrations: typeof migrations;
+  modelShares: typeof modelShares;
   models: typeof models;
   trellis: typeof trellis;
   trellisHelpers: typeof trellisHelpers;
   users: typeof users;
   verifyAuth: typeof verifyAuth;
   workspace: typeof workspace;
+  workspaceAssets: typeof workspaceAssets;
 }>;
 
 /**

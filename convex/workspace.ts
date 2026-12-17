@@ -12,6 +12,7 @@ import {
   env,
   internalAction,
   internalMutation,
+  mutation,
   query,
 } from "./_generated/server"
 import schema from "./schema"
@@ -19,6 +20,9 @@ import { verifyAuth, verifyWorkspace } from "./verifyAuth"
 
 const backgroundRequestTimeoutMs = 1.5 * 60 * 1000 // 1.5 minutes.
 const sourceImageLifetimeMs = 5 * 60 * 1000 // 5 minutes from upload.
+// Modal image and model workers can write after deletion. The longest worker
+// timeout is 15 minutes, so sweep the workspace prefix again after it expires.
+const lateAssetCleanupDelayMs = 20 * 60 * 1000
 
 // Store the upload before responding so the scheduled action can read it
 // independently of the HTTP request and browser navigation.
@@ -125,6 +129,8 @@ export const markFailed = internalMutation({
   args: { workspaceId: v.id("workspaces") },
   returns: v.null(),
   handler: async (ctx, args) => {
+    if (!(await ctx.db.get("workspaces", args.workspaceId))) return null
+
     await ctx.db.patch("workspaces", args.workspaceId, {
       status: "failed",
       errorMessage: "Background removal failed. Please try again.",
@@ -138,7 +144,7 @@ export const markImageReady = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const workspace = await ctx.db.get("workspaces", args.workspaceId)
-    if (!workspace) throw new ConvexError("Workspace not found.")
+    if (!workspace) return null
 
     await ctx.db.patch("workspaces", args.workspaceId, {
       status: "image_ready",
@@ -241,5 +247,71 @@ export const get = query({
   handler: async (ctx, args) => {
     const userId = await verifyAuth(ctx)
     return await verifyWorkspace(ctx, userId, args.workspaceId)
+  },
+})
+
+export const rename = mutation({
+  args: { workspaceId: v.id("workspaces"), name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { workspaceId, name }) => {
+    const userId = await verifyAuth(ctx)
+    await verifyWorkspace(ctx, userId, workspaceId)
+
+    const trimmedName = name.trim()
+    if (!trimmedName || trimmedName.length > 100) {
+      throw new ConvexError(
+        "Enter a workspace name between 1 and 100 characters."
+      )
+    }
+
+    await ctx.db.patch("workspaces", workspaceId, { name: trimmedName })
+    return null
+  },
+})
+
+export const remove = mutation({
+  args: { workspaceId: v.id("workspaces") },
+  returns: v.null(),
+  handler: async (ctx, { workspaceId }) => {
+    const userId = await verifyAuth(ctx)
+    const workspace = await ctx.db.get("workspaces", workspaceId)
+    if (!workspace) return null
+    if (workspace.userId !== userId) {
+      throw new ConvexError("Workspace not found or you do not have access.")
+    }
+
+    if (
+      !env.R2_ACCOUNT_ID ||
+      !env.R2_ACCESS_KEY_ID ||
+      !env.R2_SECRET_ACCESS_KEY ||
+      !env.R2_BUCKET_NAME
+    ) {
+      throw new ConvexError(
+        "Workspace file storage is not configured for deletion."
+      )
+    }
+
+    const models = ctx.db
+      .query("models")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+    for await (const model of models) {
+      const share = await ctx.db
+        .query("modelShares")
+        .withIndex("by_modelId", (q) => q.eq("modelId", model._id))
+        .unique()
+      if (share) await ctx.db.delete("modelShares", share._id)
+      await ctx.db.delete("models", model._id)
+    }
+
+    await ctx.db.delete("workspaces", workspaceId)
+    await ctx.scheduler.runAfter(0, internal.workspaceAssets.remove, {
+      workspaceId,
+    })
+    await ctx.scheduler.runAfter(
+      lateAssetCleanupDelayMs,
+      internal.workspaceAssets.remove,
+      { workspaceId }
+    )
+    return null
   },
 })
