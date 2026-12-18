@@ -127,11 +127,15 @@ export const recent = query({
   },
 })
 
-// A missing row returns null so delayed background work can safely stop.
+// Missing models and workspaces stop delayed background work.
 export const getJob = internalQuery({
   args: { modelId: v.id("models") },
   returns: v.union(schema.doc("models"), v.null()),
-  handler: async (ctx, { modelId }) => await ctx.db.get("models", modelId),
+  handler: async (ctx, { modelId }) => {
+    const model = await ctx.db.get("models", modelId)
+    if (!model || !(await ctx.db.get("workspaces", model.workspaceId))) return null
+    return model
+  },
 })
 
 // Mutations with no response payload return null, as required by their Convex
@@ -160,6 +164,7 @@ export const claim = internalMutation({
     if (!model?.requestId || isFinishedModel(model)) {
       return false
     }
+    if (!(await ctx.db.get("workspaces", model.workspaceId))) return false
 
     // Recover a lost claim response without allowing another call to take over.
     if (model.status === "generating") {

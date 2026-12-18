@@ -19,6 +19,9 @@ export default defineSchema({
     ),
     errorMessage: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
+  workspaceDeletions: defineTable({
+    workspaceId: v.id("workspaces"),
+  }),
   models: defineTable({
     workspaceId: v.id("workspaces"),
     // Optional for pre-TRELLIS rows; generate always supplies these fields.
@@ -40,4 +43,12 @@ export default defineSchema({
   })
     .index("by_workspaceId", ["workspaceId"])
     .index("by_workspaceId_and_requestId", ["workspaceId", "requestId"]),
+  modelShares: defineTable({
+    modelId: v.id("models"),
+    token: v.string(),
+    expiresAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_modelId", ["modelId"])
+    .index("by_token", ["token"]),
 })

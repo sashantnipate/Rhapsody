@@ -7,20 +7,23 @@ import type {
   Texture,
   Material,
   MeshStandardMaterial,
+  MeshPhysicalMaterial,
 } from "three"
 import {
   defaultModelRenderSettings,
   type ModelRenderSettings,
 } from "./model-controls/settings"
+import { readGlassMask } from "./model-controls/texture-masks"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import ModelLoading from "./ModelLoading"
 
 function disposeModel(root: Object3D) {
+  const geometries = new Set<Mesh["geometry"]>()
   const textures = new Set<Texture>()
   const materials = new Set<Material>()
   root.traverse((object) => {
     const mesh = object as Mesh
-    mesh.geometry?.dispose()
+    if (mesh.geometry) geometries.add(mesh.geometry)
     if (mesh.material) {
       for (const material of Array.isArray(mesh.material)
         ? mesh.material
@@ -38,6 +41,7 @@ function disposeModel(root: Object3D) {
       }
     }
   })
+  geometries.forEach((geometry) => geometry.dispose())
   textures.forEach((texture) => {
     const image = texture.source.data
     if (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap)
@@ -50,9 +54,11 @@ function disposeModel(root: Object3D) {
 export default function ModelViewer({
   url,
   settings = defaultModelRenderSettings,
+  showDownloadHint = true,
 }: {
   url: string
   settings?: ModelRenderSettings
+  showDownloadHint?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -115,6 +121,7 @@ export default function ModelViewer({
       room.dispose()
       pmrem.dispose()
       let asset: Object3D | null = null
+      const glassTextures = new Map<Texture, Texture | null>()
       const resize = new ResizeObserver(() => {
         const width = Math.max(host.clientWidth, 1),
           height = Math.max(host.clientHeight, 1)
@@ -133,6 +140,7 @@ export default function ModelViewer({
         renderer.setAnimationLoop(null)
         controls.dispose()
         if (asset) disposeModel(asset)
+        for (const texture of glassTextures.values()) texture?.dispose()
         environment.dispose()
         renderer.dispose()
         renderer.domElement.remove()
@@ -154,67 +162,187 @@ export default function ModelViewer({
           adjustments: {
             roughness: { value: number }
             metalness: { value: number }
+            useGlassMask: { value: boolean }
+            glassOpacity: { value: Texture | null }
           }
           opacity: number
           transparent: boolean
           depthWrite: boolean
+          nativeGlass: boolean
+          transmission: number | undefined
         }
       >()
-      asset.traverse((object) => {
-        const mesh = object as Mesh
-        if (!mesh.material) return
-        for (const material of Array.isArray(mesh.material)
-          ? mesh.material
-          : [mesh.material]) {
-          const pbr = material as MeshStandardMaterial
-          if (!pbr.isMeshStandardMaterial || originals.has(pbr)) continue
-          const adjustments = {
-            roughness: { value: 0 },
-            metalness: { value: 0 },
-          }
-          // Offset the sampled PBR values; changing the material factors instead
-          // can saturate at 1 before the texture has been sampled.
-          pbr.onBeforeCompile = (shader) => {
-            shader.uniforms.roughnessAdjustment = adjustments.roughness
-            shader.uniforms.metalnessAdjustment = adjustments.metalness
-            shader.fragmentShader = `
+      function configureMaterial(
+        pbr: MeshStandardMaterial,
+        textureAlphaPass?: "solid" | "translucent"
+      ) {
+        if (originals.has(pbr)) return
+        const adjustments = {
+          roughness: { value: 0 },
+          metalness: { value: 0 },
+          useGlassMask: { value: false },
+          glassOpacity: { value: null as Texture | null },
+        }
+        // Offset sampled PBR values to avoid saturating the material factors.
+        pbr.onBeforeCompile = (shader) => {
+          shader.uniforms.roughnessAdjustment = adjustments.roughness
+          shader.uniforms.metalnessAdjustment = adjustments.metalness
+          shader.fragmentShader = `
               uniform float roughnessAdjustment;
               uniform float metalnessAdjustment;
             ${shader.fragmentShader}`
-              .replace(
-                "#include <roughnessmap_fragment>",
-                `#include <roughnessmap_fragment>
+            .replace(
+              "#include <roughnessmap_fragment>",
+              `#include <roughnessmap_fragment>
                 roughnessFactor = clamp(roughnessFactor + roughnessAdjustment, 0.0, 1.0);`
-              )
-              .replace(
-                "#include <metalnessmap_fragment>",
-                `#include <metalnessmap_fragment>
+            )
+            .replace(
+              "#include <metalnessmap_fragment>",
+              `#include <metalnessmap_fragment>
                 metalnessFactor = clamp(metalnessFactor + metalnessAdjustment, 0.0, 1.0);`
-              )
+            )
+          if (textureAlphaPass) {
+            shader.uniforms.useGlassMask = adjustments.useGlassMask
+            shader.uniforms.glassOpacity = adjustments.glassOpacity
+            const comparison = textureAlphaPass === "solid" ? "<" : ">="
+            shader.fragmentShader = `
+              uniform bool useGlassMask;
+              uniform sampler2D glassOpacity;
+              ${shader.fragmentShader}`.replace(
+              "#include <alphatest_fragment>",
+              `#include <alphatest_fragment>
+                if (useGlassMask) {
+                  diffuseColor.a = opacity * texture2D(glassOpacity, vMapUv).r;
+                  if (diffuseColor.a ${comparison} opacity * (254.5 / 255.0)) discard;
+                  if (diffuseColor.a <= 0.0) discard;
+                } else {
+                  diffuseColor.a = opacity;
+                }`
+            )
           }
-          pbr.customProgramCacheKey = () => "rhapsody-pbr-adjustments-v1"
-          originals.set(pbr, {
-            color: pbr.color.clone(),
-            adjustments,
-            opacity: pbr.opacity,
-            transparent: pbr.transparent,
-            depthWrite: pbr.depthWrite,
-          })
         }
+        pbr.customProgramCacheKey = () =>
+          `rhapsody-pbr-adjustments-${textureAlphaPass ?? "default"}`
+        const transmission =
+          "transmission" in pbr
+            ? (pbr as MeshPhysicalMaterial).transmission
+            : undefined
+        originals.set(pbr, {
+          color: pbr.color.clone(),
+          adjustments,
+          opacity: pbr.opacity,
+          transparent: pbr.transparent,
+          depthWrite: pbr.depthWrite,
+          nativeGlass:
+            !textureAlphaPass && (pbr.transparent || (transmission ?? 0) > 0),
+          transmission,
+        })
+      }
+
+      const translucentMeshes: Array<{
+        parent: Object3D
+        mesh: Mesh
+        source: Texture
+      }> = []
+      const translucentMaterials = new Map<
+        MeshStandardMaterial,
+        MeshStandardMaterial
+      >()
+      asset.traverse((object) => {
+        const mesh = object as Mesh
+        if (!mesh.isMesh) return
+        if (Array.isArray(mesh.material)) {
+          for (const material of mesh.material) {
+            const pbr = material as MeshStandardMaterial
+            if (pbr.isMeshStandardMaterial) configureMaterial(pbr)
+          }
+          return
+        }
+        const pbr = mesh.material as MeshStandardMaterial
+        if (!pbr.isMeshStandardMaterial) return
+        // TRELLIS bakes alpha into one base-color texture and exports it as opaque.
+        if (!mesh.parent || !pbr.map || pbr.transparent || pbr.alphaTest > 0) {
+          configureMaterial(pbr)
+          return
+        }
+        let translucent = translucentMaterials.get(pbr)
+        if (!translucent) {
+          translucent = pbr.clone()
+          translucent.transparent = true
+          translucent.depthWrite = false
+          translucentMaterials.set(pbr, translucent)
+          configureMaterial(translucent, "translucent")
+        }
+        // Let solid texels write depth before blending the translucent ones.
+        configureMaterial(pbr, "solid")
+        const overlay = mesh.clone(false)
+        overlay.material = translucent
+        translucentMeshes.push({
+          parent: mesh.parent,
+          mesh: overlay,
+          source: pbr.map,
+        })
       })
+      for (const { parent, mesh } of translucentMeshes) parent.add(mesh)
+      function createMaskTexture(
+        source: Texture,
+        mask: NonNullable<ReturnType<typeof readGlassMask>>
+      ) {
+        const texture = new THREE.DataTexture(
+          mask.data,
+          mask.width,
+          mask.height,
+          THREE.RedFormat
+        )
+        texture.flipY = source.flipY
+        texture.wrapS = source.wrapS
+        texture.wrapT = source.wrapT
+        texture.minFilter = THREE.LinearFilter
+        texture.magFilter = THREE.LinearFilter
+        texture.needsUpdate = true
+        return texture
+      }
+      for (const { source } of translucentMeshes) {
+        if (!glassTextures.has(source)) {
+          const mask = readGlassMask(source)
+          glassTextures.set(source, mask && createMaskTexture(source, mask))
+        }
+      }
+      for (const [material, { adjustments }] of originals) {
+        const source = material.map
+        if (!source) continue
+        const glassMask = glassTextures.get(source)
+        adjustments.glassOpacity.value = glassMask ?? null
+      }
       applySettings.current = (value) => {
         const tint = new THREE.Color(value.tint)
+        for (const { mesh, source } of translucentMeshes) {
+          mesh.visible =
+            value.textureTransparency && Boolean(glassTextures.get(source))
+        }
         for (const [material, original] of originals) {
           material.color.copy(original.color).multiply(tint)
           original.adjustments.roughness.value = value.roughness
           original.adjustments.metalness.value = value.metalness
-          material.opacity = original.opacity * value.opacity
-          const transparent = original.transparent || value.opacity < 1
+          original.adjustments.useGlassMask.value =
+            value.textureTransparency &&
+            Boolean(original.adjustments.glassOpacity.value)
+          const glassDisabled =
+            original.nativeGlass && !value.textureTransparency
+          material.opacity =
+            (glassDisabled ? 1 : original.opacity) * value.opacity
+          if (original.transmission !== undefined) {
+            const physical = material as MeshPhysicalMaterial
+            physical.transmission = glassDisabled ? 0 : original.transmission
+          }
+          const transparent =
+            (!glassDisabled && original.transparent) || value.opacity < 1
           if (material.transparent !== transparent) {
             material.transparent = transparent
             material.needsUpdate = true
           }
-          material.depthWrite = value.opacity < 1 ? false : original.depthWrite
+          material.depthWrite =
+            value.opacity < 1 ? false : glassDisabled || original.depthWrite
         }
         renderer.toneMappingExposure = value.exposure
         scene.environmentIntensity = value.environment
@@ -262,10 +390,10 @@ export default function ModelViewer({
       <div ref={container} className="absolute inset-0" />
       {!loaded && !error && <ModelLoading />}
       {error && (
-        <div className="absolute inset-x-3 top-3">
+        <div className="absolute inset-x-3 top-1/2 -translate-y-1/2">
           <Alert variant="destructive">
             <AlertDescription>
-              {error} You can still try downloading the GLB.
+              {error}{showDownloadHint && " You can still try downloading the GLB."}
             </AlertDescription>
           </Alert>
         </div>
