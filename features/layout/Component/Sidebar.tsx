@@ -4,9 +4,7 @@ import { Tooltip } from "@base-ui/react/tooltip"
 import { UserButton } from "@clerk/nextjs"
 import {
   BoxDashed,
-  Compass,
   CreditCard,
-  History,
   House,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,14 +16,13 @@ import { usePathname } from "next/navigation"
 import { useState, type ReactElement } from "react"
 
 import { Button } from "@/components/ui/button"
+import ThemeMenu from "@/features/layout/Component/ThemeMenu"
 import CreateDialog from "@/features/workspace/components/CreateDialog"
 import { cn } from "@/lib/utils"
 
 const navigationItems = [
   { label: "Home", href: "/home", icon: House },
   { label: "My Creation", href: "/my-creation", icon: BoxDashed },
-  { label: "Explorer", href: "/explorer", icon: Compass },
-  { label: "Generation History", href: "/generation-history", icon: History },
 ] as const
 
 const footerItems = [
@@ -165,6 +162,7 @@ export default function Sidebar({
               </SidebarTooltip>
             ))}
           </nav>
+          {!mobile && <ThemeMenu iconOnly={collapsed} placement="sidebar" />}
           {!mobile && (
             <div className="flex w-full min-w-0 items-center">
               <UserButton

@@ -40,7 +40,7 @@ export default function RootLayout({
           signInFallbackRedirectUrl="/home"
           signUpFallbackRedirectUrl="/home"
         >
-          <ThemeProvider defaultTheme="light" enableSystem={false}>
+          <ThemeProvider>
             <ConvexClientProvider>
               <UserData />
               {children}
