@@ -23,7 +23,7 @@ import {
   EmptyDescription,
 } from "@/components/ui/empty"
 import { useModelGeneration } from "../hook/useModelGeneration"
-import { getModelDownloadUrl } from "@/shared/workspace"
+import { getModelDownloadUrl, getWorkspaceImageUrl } from "@/shared/workspace"
 import WorkspaceSidebar from "./WorkspaceSidebar"
 import ModelLoading from "./ModelLoading"
 import ModelShareDialog from "./ModelShareDialog"
@@ -59,6 +59,10 @@ export default function WorkspaceGeneration({
   workspaceId: Id<"workspaces">
 }) {
   const generation = useModelGeneration(workspaceId)
+  const [lightingStatus, setLightingStatus] = useState<{
+    modelId: Id<"models">
+    message: string
+  } | null>(null)
   const [selectedId, setSelectedId] = useState<Id<"models"> | null>(null)
   const [propertiesOpen, setPropertiesOpen] = useState(false)
   const [renderSettings, setRenderSettings] = useState<
@@ -172,7 +176,13 @@ export default function WorkspaceGeneration({
                 key={model?._id ?? "empty"}
                 disabled={model?.status !== "completed"}
                 settings={appearance}
+                lightingMessage={
+                  lightingStatus && lightingStatus.modelId === model?._id
+                    ? lightingStatus.message
+                    : ""
+                }
                 onChange={(settings) => {
+                  if (!settings.imageLighting) setLightingStatus(null)
                   if (model)
                     setRenderSettings((current) => ({
                       ...current,
@@ -276,6 +286,10 @@ export default function WorkspaceGeneration({
             <ModelViewer
               key={model._id}
               url={getModelDownloadUrl(model._id)}
+              imageUrl={getWorkspaceImageUrl(workspaceId)}
+              onLightingMessage={(message) =>
+                setLightingStatus({ modelId: model._id, message })
+              }
               settings={appearance}
             />
           ) : model?.status === "queued" || model?.status === "generating" ? (
