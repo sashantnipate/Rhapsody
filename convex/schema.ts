@@ -19,6 +19,9 @@ export default defineSchema({
     ),
     errorMessage: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
+  workspaceDeletions: defineTable({
+    workspaceId: v.id("workspaces"),
+  }),
   models: defineTable({
     workspaceId: v.id("workspaces"),
     // Optional for pre-TRELLIS rows; generate always supplies these fields.

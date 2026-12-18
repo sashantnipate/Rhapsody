@@ -20,6 +20,9 @@ import { verifyAuth, verifyWorkspace } from "./verifyAuth"
 
 const backgroundRequestTimeoutMs = 1.5 * 60 * 1000 // 1.5 minutes.
 const sourceImageLifetimeMs = 5 * 60 * 1000 // 5 minutes from upload.
+const modelDeletionBatchSize = 50
+// Leave room to read and delete the next model and its share, including large legacy rows.
+const modelDeletionByteReserve = 5 * 1024 * 1024
 // Modal image and model workers can write after deletion. The longest worker
 // timeout is 15 minutes, so sweep the workspace prefix again after it expires.
 const lateAssetCleanupDelayMs = 20 * 60 * 1000
@@ -291,9 +294,29 @@ export const remove = mutation({
       )
     }
 
+    const deletionId = await ctx.db.insert("workspaceDeletions", { workspaceId })
+    // Removing the workspace closes access and prevents new models in the same
+    // transaction that records and schedules its cleanup.
+    await ctx.db.delete("workspaces", workspaceId)
+    await ctx.scheduler.runAfter(0, internal.workspace.deleteModelBatch, {
+      deletionId,
+    })
+    return null
+  },
+})
+
+export const deleteModelBatch = internalMutation({
+  args: { deletionId: v.id("workspaceDeletions") },
+  returns: v.null(),
+  handler: async (ctx, { deletionId }): Promise<null> => {
+    const deletion = await ctx.db.get("workspaceDeletions", deletionId)
+    if (!deletion) return null
+
+    const { workspaceId } = deletion
     const models = ctx.db
       .query("models")
       .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+    let deleted = 0
     for await (const model of models) {
       const share = await ctx.db
         .query("modelShares")
@@ -301,17 +324,40 @@ export const remove = mutation({
         .unique()
       if (share) await ctx.db.delete("modelShares", share._id)
       await ctx.db.delete("models", model._id)
+
+      deleted += 1
+      const { bytesRead, bytesWritten } = await ctx.meta.getTransactionMetrics()
+      if (
+        deleted === modelDeletionBatchSize ||
+        bytesRead.remaining < modelDeletionByteReserve ||
+        bytesWritten.remaining < modelDeletionByteReserve
+      ) {
+        await ctx.scheduler.runAfter(0, internal.workspace.deleteModelBatch, {
+          deletionId,
+        })
+        return null
+      }
     }
 
-    await ctx.db.delete("workspaces", workspaceId)
     await ctx.scheduler.runAfter(0, internal.workspaceAssets.remove, {
       workspaceId,
     })
     await ctx.scheduler.runAfter(
       lateAssetCleanupDelayMs,
       internal.workspaceAssets.remove,
-      { workspaceId }
+      { workspaceId, deletionId }
     )
+    return null
+  },
+})
+
+export const finishDeletion = internalMutation({
+  args: { deletionId: v.id("workspaceDeletions") },
+  returns: v.null(),
+  handler: async (ctx, { deletionId }) => {
+    if (await ctx.db.get("workspaceDeletions", deletionId)) {
+      await ctx.db.delete("workspaceDeletions", deletionId)
+    }
     return null
   },
 })

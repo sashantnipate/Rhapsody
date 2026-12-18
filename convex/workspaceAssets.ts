@@ -15,9 +15,13 @@ const maxRetries = 5
 const retryDelayMs = 60_000
 
 export const remove = internalAction({
-  args: { workspaceId: v.id("workspaces"), attempt: v.optional(v.number()) },
+  args: {
+    workspaceId: v.id("workspaces"),
+    attempt: v.optional(v.number()),
+    deletionId: v.optional(v.id("workspaceDeletions")),
+  },
   returns: v.null(),
-  handler: async (ctx, { workspaceId, attempt = 0 }): Promise<null> => {
+  handler: async (ctx, { workspaceId, attempt = 0, deletionId }): Promise<null> => {
     try {
       const accountId = env.R2_ACCOUNT_ID
       const accessKeyId = env.R2_ACCESS_KEY_ID
@@ -63,6 +67,10 @@ export const remove = internalAction({
         }
         continuationToken = page.NextContinuationToken
       } while (continuationToken)
+
+      if (deletionId) {
+        await ctx.runMutation(internal.workspace.finishDeletion, { deletionId })
+      }
     } catch (error) {
       if (attempt >= maxRetries) throw error
 
@@ -74,7 +82,7 @@ export const remove = internalAction({
       await ctx.scheduler.runAfter(
         retryDelayMs * 2 ** attempt,
         internal.workspaceAssets.remove,
-        { workspaceId, attempt: attempt + 1 }
+        { workspaceId, deletionId, attempt: attempt + 1 }
       )
     }
     return null

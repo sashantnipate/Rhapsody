@@ -143,6 +143,7 @@ export const findActiveModel = internalQuery({
 
     const model = await ctx.db.get("models", share.modelId)
     if (!model || model.status !== "completed") return null
+    if (!(await ctx.db.get("workspaces", model.workspaceId))) return null
     return { modelId: model._id, workspaceId: model.workspaceId }
   },
 })
