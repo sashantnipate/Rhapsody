@@ -58,10 +58,11 @@ gpu_image = (
         "'s|git+https://github.com/JeffreyXiang/CuMesh.git|file:///opt/CuMesh|;"
         "s|git+https://github.com/JeffreyXiang/FlexGEMM.git|file:///opt/FlexGEMM|' "
         "/opt/TRELLIS.2/o-voxel/pyproject.toml",
+        # Link nvdiffrec against the CUDA toolkit stub on the CPU-only builder.
+        "LIBRARY_PATH=/usr/local/cuda/lib64/stubs:$LIBRARY_PATH "
         "pip install numpy==1.26.4 /opt/nvdiffrast /opt/nvdiffrec /opt/TRELLIS.2/o-voxel --no-build-isolation",
         "pip install git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8",
         "pip freeze > /opt/trellis-dependencies.txt",
-        gpu="L40S",  # Native compilation can consume GPU build credits on the first build.
     )
     .env({"PYTHONPATH": "/opt/TRELLIS.2:/root", "HF_HOME": "/models/huggingface",
           "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
