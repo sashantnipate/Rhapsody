@@ -1,7 +1,7 @@
 "use client"
 
 import { useId } from "react"
-import { Pencil, RotateCcw } from "lucide-react"
+import { Lightbulb, LightbulbOff, Pencil, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -29,6 +29,13 @@ import styles from "./ModelControls.module.css"
 import AppearanceDrawerContent from "./AppearanceDrawerContent"
 
 const controls = [
+  {
+    key: "lightIntensity",
+    label: "Light intensity",
+    min: 0,
+    max: 3,
+    hint: "Adjust the scene light and glow. 100% is the default.",
+  },
   {
     key: "roughness",
     label: "Roughness adjustment",
@@ -68,10 +75,12 @@ const controls = [
 
 export default function ModelControls({
   disabled,
+  lightingMessage,
   settings,
   onChange,
 }: {
   disabled: boolean
+  lightingMessage: string
   settings: ModelRenderSettings
   onChange: (settings: ModelRenderSettings) => void
 }) {
@@ -123,34 +132,73 @@ export default function ModelControls({
                 </FieldDescription>
               </FieldContent>
             </Field>
-            {controls.map(({ key, label, min, max, hint }) => (
-              <Field key={key}>
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel id={`${id}-${key}`}>{label}</FieldLabel>
-                  <span className="text-sm text-muted-foreground tabular-nums">
-                    {settings[key].toFixed(2)}
-                  </span>
-                </div>
-                <Slider
-                  className={styles.slider}
-                  aria-labelledby={`${id}-${key}`}
-                  aria-describedby={`${id}-${key}-hint`}
-                  min={min}
-                  max={max}
-                  step={0.01}
-                  value={[settings[key]]}
-                  onValueChange={(value) =>
-                    onChange({
-                      ...settings,
-                      [key]: Array.isArray(value) ? value[0] : value,
-                    })
-                  }
-                />
-                <FieldDescription id={`${id}-${key}-hint`}>
-                  {hint}
+            <Field orientation="horizontal">
+              <Button
+                type="button"
+                id={`${id}-lighting`}
+                size="icon"
+                variant={settings.imageLighting ? "default" : "outline"}
+                aria-label="Original image lighting"
+                aria-pressed={settings.imageLighting}
+                aria-describedby={`${id}-lighting-hint`}
+                onClick={() =>
+                  onChange({
+                    ...settings,
+                    imageLighting: !settings.imageLighting,
+                  })
+                }
+              >
+                {settings.imageLighting ? (
+                  <Lightbulb aria-hidden="true" />
+                ) : (
+                  <LightbulbOff aria-hidden="true" />
+                )}
+              </Button>
+              <FieldContent>
+                <FieldLabel htmlFor={`${id}-lighting`}>
+                  Original image lighting
+                </FieldLabel>
+                <FieldDescription id={`${id}-lighting-hint`} role="status">
+                  {settings.imageLighting
+                    ? lightingMessage || "Matching lights to the model…"
+                    : "Estimate glow and nearby lighting from the input image."}
                 </FieldDescription>
-              </Field>
-            ))}
+              </FieldContent>
+            </Field>
+            {controls
+              .filter(
+                ({ key }) => key !== "lightIntensity" || settings.imageLighting
+              )
+              .map(({ key, label, min, max, hint }) => (
+                <Field key={key}>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel id={`${id}-${key}`}>{label}</FieldLabel>
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      {key === "lightIntensity"
+                        ? `${Math.round(settings[key] * 100)}%`
+                        : settings[key].toFixed(2)}
+                    </span>
+                  </div>
+                  <Slider
+                    className={styles.slider}
+                    aria-labelledby={`${id}-${key}`}
+                    aria-describedby={`${id}-${key}-hint`}
+                    min={min}
+                    max={max}
+                    step={0.01}
+                    value={[settings[key]]}
+                    onValueChange={(value) =>
+                      onChange({
+                        ...settings,
+                        [key]: Array.isArray(value) ? value[0] : value,
+                      })
+                    }
+                  />
+                  <FieldDescription id={`${id}-${key}-hint`}>
+                    {hint}
+                  </FieldDescription>
+                </Field>
+              ))}
           </FieldGroup>
         </div>
         <SheetFooter className="shrink-0">

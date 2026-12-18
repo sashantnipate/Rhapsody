@@ -16,6 +16,7 @@ import {
 import { readGlassMask } from "./model-controls/texture-masks"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import ModelLoading from "./ModelLoading"
+import type { reconstructLighting } from "./model-controls/automatic-lighting"
 
 function disposeModel(root: Object3D) {
   const geometries = new Set<Mesh["geometry"]>()
@@ -53,16 +54,23 @@ function disposeModel(root: Object3D) {
 
 export default function ModelViewer({
   url,
+  imageUrl,
+  onLightingMessage,
   settings = defaultModelRenderSettings,
   showDownloadHint = true,
 }: {
   url: string
+  imageUrl?: string
+  onLightingMessage?: (message: string) => void
   settings?: ModelRenderSettings
   showDownloadHint?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const reportLighting = useEffectEvent((message: string) =>
+    onLightingMessage?.(message)
+  )
   const applySettings = useRef<((value: ModelRenderSettings) => void) | null>(
     null
   )
@@ -91,6 +99,7 @@ export default function ModelViewer({
         ])
       if (disposed || !host) return
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      renderer.shadowMap.enabled = true
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.domElement.setAttribute(
@@ -121,7 +130,24 @@ export default function ModelViewer({
       room.dispose()
       pmrem.dispose()
       let asset: Object3D | null = null
+      let lighting: Awaited<ReturnType<typeof reconstructLighting>> = null
+      let lightingRequest: AbortController | undefined
+      let lightingEnabled = false
+      let lightIntensity = 1
+      let environmentIntensity = 1
+      function updateEnvironment() {
+        scene.environmentIntensity =
+          environmentIntensity *
+          (lightingEnabled && lighting
+            ? THREE.MathUtils.lerp(
+                1,
+                lighting.environmentScale,
+                Math.min(lightIntensity, 1)
+              )
+            : 1)
+      }
       const glassTextures = new Map<Texture, Texture | null>()
+      const depthMaterials = new Set<Material>()
       const resize = new ResizeObserver(() => {
         const width = Math.max(host.clientWidth, 1),
           height = Math.max(host.clientHeight, 1)
@@ -138,6 +164,9 @@ export default function ModelViewer({
         applySettings.current = null
         resize.disconnect()
         renderer.setAnimationLoop(null)
+        lightingRequest?.abort()
+        lighting?.dispose()
+        for (const material of depthMaterials) material.dispose()
         controls.dispose()
         if (asset) disposeModel(asset)
         for (const texture of glassTextures.values()) texture?.dispose()
@@ -185,6 +214,7 @@ export default function ModelViewer({
         }
         // Offset sampled PBR values to avoid saturating the material factors.
         pbr.onBeforeCompile = (shader) => {
+          if (lightingEnabled) lighting?.compile(shader)
           shader.uniforms.roughnessAdjustment = adjustments.roughness
           shader.uniforms.metalnessAdjustment = adjustments.metalness
           shader.fragmentShader = `
@@ -222,7 +252,7 @@ export default function ModelViewer({
           }
         }
         pbr.customProgramCacheKey = () =>
-          `rhapsody-pbr-adjustments-${textureAlphaPass ?? "default"}`
+          `rhapsody-pbr-adjustments-${textureAlphaPass ?? "default"}-${lightingEnabled && lighting ? lighting.count : 0}`
         const transmission =
           "transmission" in pbr
             ? (pbr as MeshPhysicalMaterial).transmission
@@ -251,6 +281,8 @@ export default function ModelViewer({
       asset.traverse((object) => {
         const mesh = object as Mesh
         if (!mesh.isMesh) return
+        mesh.castShadow = true
+        mesh.receiveShadow = true
         if (Array.isArray(mesh.material)) {
           for (const material of mesh.material) {
             const pbr = material as MeshStandardMaterial
@@ -276,7 +308,25 @@ export default function ModelViewer({
         // Let solid texels write depth before blending the translucent ones.
         configureMaterial(pbr, "solid")
         const overlay = mesh.clone(false)
+        overlay.castShadow = false
         overlay.material = translucent
+        // Reuse the same filtered opacity mask in the shadow pass. The
+        // original TRELLIS material is opaque even where it represents glass.
+        const { adjustments } = originals.get(pbr)!
+        const depth = new THREE.MeshDepthMaterial()
+        depth.onBeforeCompile = (shader) => {
+          shader.uniforms.useGlassMask = adjustments.useGlassMask
+          shader.uniforms.glassOpacity = adjustments.glassOpacity
+          shader.fragmentShader = `
+            uniform bool useGlassMask;
+            uniform sampler2D glassOpacity;
+            ${shader.fragmentShader}`.replace(
+            "#include <alphatest_fragment>",
+            `if (useGlassMask && texture2D(glassOpacity, vMapUv).r < (254.5 / 255.0)) discard;`
+          )
+        }
+        mesh.customDepthMaterial = depth
+        depthMaterials.add(depth)
         translucentMeshes.push({
           parent: mesh.parent,
           mesh: overlay,
@@ -314,7 +364,72 @@ export default function ModelViewer({
         const glassMask = glassTextures.get(source)
         adjustments.glassOpacity.value = glassMask ?? null
       }
+      function displayLighting() {
+        if (!lighting) return
+        lighting.group.visible = lightingEnabled
+        updateEnvironment()
+        for (const material of originals.keys()) material.needsUpdate = true
+        if (lightingEnabled) {
+          reportLighting(
+            lighting.count
+              ? `Applied scene lighting with ${lighting.count} estimated glow region${lighting.count === 1 ? "" : "s"}.`
+              : "Applied overall lighting. No distinct glow sources matched."
+          )
+        }
+      }
+      async function enableLighting(
+        source: string,
+        model: Object3D,
+        signal: AbortSignal
+      ) {
+        reportLighting("Matching lights to the model…")
+        try {
+          const { reconstructLighting } =
+            await import("./model-controls/automatic-lighting")
+          signal.throwIfAborted()
+          const result = await reconstructLighting(
+            source,
+            model,
+            size,
+            new Set(translucentMeshes.map(({ mesh }) => mesh)),
+            signal
+          )
+          if (signal.aborted) {
+            result?.dispose()
+            return
+          }
+          if (!result) {
+            reportLighting("No clear light sources matched. Preview unchanged.")
+            return
+          }
+          lighting = result
+          lighting.setIntensity(lightIntensity)
+          scene.add(result.group)
+          displayLighting()
+        } catch {
+          if (!signal.aborted)
+            reportLighting(
+              "Couldn’t analyze the input image. Switch off and on to retry."
+            )
+        }
+      }
+      let previousTransparency: boolean | undefined
       applySettings.current = (value) => {
+        lightIntensity = value.lightIntensity
+        lighting?.setIntensity(lightIntensity)
+        if (previousTransparency !== value.textureTransparency) {
+          previousTransparency = value.textureTransparency
+          lighting?.refreshShadows()
+        }
+        if (value.imageLighting !== lightingEnabled) {
+          lightingEnabled = value.imageLighting
+          lightingRequest?.abort()
+          if (lighting) displayLighting()
+          else if (lightingEnabled && imageUrl && asset) {
+            lightingRequest = new AbortController()
+            void enableLighting(imageUrl, asset, lightingRequest.signal)
+          }
+        }
         const tint = new THREE.Color(value.tint)
         for (const { mesh, source } of translucentMeshes) {
           mesh.visible =
@@ -345,9 +460,9 @@ export default function ModelViewer({
             value.opacity < 1 ? false : glassDisabled || original.depthWrite
         }
         renderer.toneMappingExposure = value.exposure
-        scene.environmentIntensity = value.environment
+        environmentIntensity = value.environment
+        updateEnvironment()
       }
-      applyLatestSettings()
       const box = new THREE.Box3().setFromObject(asset)
       if (box.isEmpty()) throw new Error("The model has no visible geometry.")
       const size = box.getSize(new THREE.Vector3()).length()
@@ -366,6 +481,7 @@ export default function ModelViewer({
       controls.maxDistance = size * 10
       controls.target.set(0, 0, 0)
       controls.update()
+      applyLatestSettings()
       setLoaded(true)
     }
     void start().catch((cause) => {
@@ -383,7 +499,7 @@ export default function ModelViewer({
       abort.abort()
       cleanup()
     }
-  }, [url])
+  }, [url, imageUrl])
 
   return (
     <div className="relative flex min-h-0 flex-1">
@@ -393,7 +509,8 @@ export default function ModelViewer({
         <div className="absolute inset-x-3 top-1/2 -translate-y-1/2">
           <Alert variant="destructive">
             <AlertDescription>
-              {error}{showDownloadHint && " You can still try downloading the GLB."}
+              {error}
+              {showDownloadHint && " You can still try downloading the GLB."}
             </AlertDescription>
           </Alert>
         </div>
