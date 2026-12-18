@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import Sidebar from "@/features/layout/Component/Sidebar"
+import ThemeMenu from "@/features/layout/Component/ThemeMenu"
 
 export default function AppHeader() {
   const [open, setOpen] = useState(false)
@@ -33,7 +34,10 @@ export default function AppHeader() {
           </Dialog.Trigger>
           <span className="truncate text-lg font-semibold">Rhapsody</span>
         </div>
-        <UserButton />
+        <div className="flex shrink-0 items-center gap-2">
+          <ThemeMenu iconOnly placement="header" />
+          <UserButton />
+        </div>
       </header>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 bg-background/80" />
