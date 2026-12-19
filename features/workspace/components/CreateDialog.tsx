@@ -109,8 +109,8 @@ export default function CreateDialog({
               setError("")
               onOpenChange(false)
               router.push(`/workspace/${workspaceId}`)
-            } catch {
-              setCreateError("Unable to create workspace. Please try again.")
+            } catch (cause) {
+              setCreateError(cause instanceof Error ? cause.message : "Unable to create workspace. Please try again.")
             }
           }}
         >

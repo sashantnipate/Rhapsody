@@ -9,7 +9,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Settings,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -17,6 +16,8 @@ import { useState, type ReactElement } from "react"
 
 import { Button } from "@/components/ui/button"
 import ThemeMenu from "@/features/layout/Component/ThemeMenu"
+import { useTrial } from "@/features/trial/TrialControls"
+import { availableTotal } from "@/shared/trial"
 import CreateDialog from "@/features/workspace/components/CreateDialog"
 import { cn } from "@/lib/utils"
 
@@ -26,8 +27,7 @@ const navigationItems = [
 ] as const
 
 const footerItems = [
-  { label: "Credit & Billing", href: "/billing", icon: CreditCard },
-  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Trial credits", href: "/trial", icon: CreditCard },
 ] as const
 
 function SidebarTooltip({
@@ -64,6 +64,9 @@ export default function Sidebar({
   const [createOpen, setCreateOpen] = useState(false)
   const collapsed = !mobile && desktopCollapsed
   const pathname = usePathname()
+  const account = useTrial()
+  const total = account ? availableTotal(account) : null
+  const trialLabel = total === null ? "Trial credits" : `Trial credits, ${total} available`
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar"
 
   return (
@@ -75,7 +78,7 @@ export default function Sidebar({
           "shrink-0 flex-col gap-4 bg-sidebar p-3 text-sidebar-foreground",
           mobile
             ? "flex min-h-full w-full"
-            : "hidden min-h-dvh border-r border-sidebar-border transition-[width] duration-200 motion-reduce:transition-none md:flex",
+            : "sticky top-0 hidden h-dvh self-start border-r border-sidebar-border transition-[width] duration-200 motion-reduce:transition-none md:flex",
           !mobile && (collapsed ? "w-14" : "w-64")
         )}
       >
@@ -151,12 +154,12 @@ export default function Sidebar({
         <footer className="mt-auto flex flex-col gap-3">
           <nav aria-label="Account navigation" className="flex flex-col gap-2">
             {footerItems.map(({ label, href, icon: Icon }) => (
-              <SidebarTooltip key={href} label={label} disabled={!collapsed}>
+              <SidebarTooltip key={href} label={href === "/trial" ? trialLabel : label} disabled={!collapsed}>
                 <Link
                   href={href}
                   onClick={onNavigate}
                   prefetch={false}
-                  aria-label={label}
+                  aria-label={href === "/trial" ? trialLabel : label}
                   aria-current={pathname === href ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-3 rounded-md text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground",
@@ -166,6 +169,11 @@ export default function Sidebar({
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
                   {!collapsed && (
                     <span className="translate-y-px leading-none">{label}</span>
+                  )}
+                  {!collapsed && href === "/trial" && total !== null && (
+                    <span title={trialLabel} className="ml-auto truncate rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-medium tabular-nums text-sidebar-primary-foreground">
+                      {total}
+                    </span>
                   )}
                 </Link>
               </SidebarTooltip>

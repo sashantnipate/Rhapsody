@@ -17,6 +17,8 @@ import {
 } from "./_generated/server"
 import schema from "./schema"
 import { verifyAuth, verifyWorkspace } from "./verifyAuth"
+import { activeJob, settle, wallet } from "./credits"
+import { admit } from "./trialPricing"
 
 const backgroundRequestTimeoutMs = 1.5 * 60 * 1000 // 1.5 minutes.
 const sourceImageLifetimeMs = 5 * 60 * 1000 // 5 minutes from upload.
@@ -53,6 +55,14 @@ export const create = internalMutation({
     const userId = await verifyAuth(ctx)
     const sourceImage = await ctx.db.system.get("_storage", args.storageId)
     if (!sourceImage) throw new ConvexError("Workspace source image not found.")
+    const { balances } = await wallet(ctx, userId)
+    const eligible = balances.some(({ balance, pricing }) =>
+      Object.values(pricing.pricesByResolution).some(row =>
+        Object.values(row).some(price => price <= balance.availableCredits)
+      )
+    )
+    if (!eligible) throw new ConvexError("You need enough available credits for one model. Redeem a code on /trial.")
+    await admit(ctx, "background")
 
     const workspaceId = await ctx.db.insert("workspaces", {
       userId,
@@ -294,6 +304,11 @@ export const remove = mutation({
       )
     }
 
+    const pending = await activeJob(ctx, userId)
+    if (pending?.workspaceId === workspaceId) {
+      await settle(ctx, pending, false)
+      await ctx.db.patch("models", pending._id, { status: "failed", finishedAt: Date.now() })
+    }
     const deletionId = await ctx.db.insert("workspaceDeletions", { workspaceId })
     // Removing the workspace closes access and prevents new models in the same
     // transaction that records and schedules its cleanup.

@@ -6,6 +6,7 @@ import { useState } from "react"
 
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { useTrial } from "@/features/trial/TrialControls"
 
 export function useGetWorkspace(workspaceId: Id<"workspaces">) {
   const { isAuthenticated } = useConvexAuth()
@@ -14,10 +15,12 @@ export function useGetWorkspace(workspaceId: Id<"workspaces">) {
 }
 
 export function useWorkspace() {
+  const account = useTrial()
   const { getToken, sessionClaims } = useAuth()
   const [isCreating, setIsCreating] = useState(false)
 
   async function create(image: File): Promise<Id<"workspaces">> {
+    if (!account) throw new Error("Wait for trial credits to load before uploading.")
     setIsCreating(true)
 
     try {
@@ -36,8 +39,10 @@ export function useWorkspace() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
       })
-      if (!response.ok)
-        throw new Error("Unable to create workspace. Please try again.")
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(typeof body?.error === "string" ? body.error : "Unable to create workspace. Please try again.")
+      }
 
       const result: unknown = await response.json()
       if (

@@ -61,7 +61,8 @@ http.route({
     } catch (error) {
       console.error("Workspace creation failed", error)
       return json(
-        { error: "Unable to create workspace. Please try again." },
+        { error: error instanceof ConvexError && typeof error.data === "string"
+          ? error.data : "Unable to create workspace. Please try again." },
         error instanceof ConvexError ? 403 : 500
       )
     }

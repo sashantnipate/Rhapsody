@@ -1,9 +1,17 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
+import { NextResponse } from "next/server"
 
-const isProtectedRoute = createRouteMatcher(["/home(.*)"])
+const isPublicRoute = createRouteMatcher([
+  /^\/sign-in(?:\/.*)?$/,
+  /^\/sign-up(?:\/.*)?$/,
+  /^\/share\/[^/]+(?:\/(?:model|image))?\/?$/,
+])
 
 export default clerkMiddleware(async (auth, request) => {
-  if (isProtectedRoute(request)) {
+  if (request.nextUrl.pathname === "/") {
+    return NextResponse.redirect(new URL("/home", request.url))
+  }
+  if (!isPublicRoute(request)) {
     await auth.protect()
   }
 })
