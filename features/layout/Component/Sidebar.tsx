@@ -80,9 +80,17 @@ export default function Sidebar({
         )}
       >
         {!mobile && (
-          <header className="flex h-8 items-center justify-between gap-2">
+          <header
+            className={cn(
+              "flex gap-2",
+              collapsed ? "flex-col" : "h-8 items-center justify-between"
+            )}
+          >
             {!collapsed && (
-              <span className="truncate text-lg font-semibold">Rhapsody</span>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-lg font-semibold">Rhapsody</span>
+                <ThemeMenu iconOnly placement="sidebar" />
+              </div>
             )}
             <SidebarTooltip label={toggleLabel} disabled={!collapsed}>
               <Button
@@ -101,6 +109,7 @@ export default function Sidebar({
                 )}
               </Button>
             </SidebarTooltip>
+            {collapsed && <ThemeMenu iconOnly placement="sidebar" />}
           </header>
         )}
         <SidebarTooltip label="New Generation" disabled={!collapsed}>
@@ -162,7 +171,6 @@ export default function Sidebar({
               </SidebarTooltip>
             ))}
           </nav>
-          {!mobile && <ThemeMenu iconOnly={collapsed} placement="sidebar" />}
           {!mobile && (
             <div className="flex w-full min-w-0 items-center">
               <UserButton

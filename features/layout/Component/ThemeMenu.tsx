@@ -1,6 +1,7 @@
 "use client"
 
 import { Menu } from "@base-ui/react/menu"
+import { Tooltip } from "@base-ui/react/tooltip"
 import { Check, Monitor, Moon, Sun, SunMoon } from "lucide-react"
 import { useTheme } from "next-themes"
 
@@ -21,26 +22,27 @@ export default function ThemeMenu({
 }) {
   const { theme, setTheme } = useTheme()
   const inSidebar = placement === "sidebar"
+  const trigger = (
+    <Button
+      variant="ghost"
+      size={iconOnly ? (inSidebar ? "icon" : "icon-lg") : "lg"}
+      className={iconOnly ? "self-start" : "w-full justify-start"}
+    />
+  )
 
-  return (
+  const menu = (
     <Menu.Root>
       <Menu.Trigger
-        render={
-          <Button
-            variant="ghost"
-            size={iconOnly ? (inSidebar ? "icon" : "icon-lg") : "lg"}
-            className={iconOnly ? "self-start" : "w-full justify-start"}
-          />
-        }
+        render={inSidebar ? <Tooltip.Trigger render={trigger} /> : trigger}
         aria-label="Theme"
-        title={iconOnly ? "Theme" : undefined}
+        title={iconOnly && !inSidebar ? "Theme" : undefined}
       >
         <SunMoon data-icon="inline-start" aria-hidden="true" />
         {!iconOnly && "Theme"}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner
-          side={inSidebar ? "top" : "bottom"}
+          side="bottom"
           align={inSidebar ? "start" : "end"}
           sideOffset={6}
         >
@@ -65,5 +67,21 @@ export default function ThemeMenu({
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
+  )
+
+  if (!inSidebar) return menu
+
+  return (
+    <Tooltip.Root>
+      {menu}
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="bottom" sideOffset={6}>
+          <Tooltip.Popup className="flex items-center gap-1 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md">
+            Press <kbd className="rounded border border-current px-1">D</kbd> to
+            toggle theme
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   )
 }
