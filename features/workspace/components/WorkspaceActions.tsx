@@ -16,7 +16,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import type { Doc } from "@/convex/_generated/dataModel"
-import { useWorkspaceActions } from "@/features/home/hook/useWorkspaceActions"
+import { useWorkspaceActions } from "@/features/workspace/hook/useWorkspaceActions"
 
 export function WorkspaceActions({
   workspace,
