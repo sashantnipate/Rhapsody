@@ -1,7 +1,7 @@
 "use client"
 
 import { usePaginatedQuery } from "convex/react"
-import { Box, Gift, History, LockKeyhole, Ticket, Undo2 } from "lucide-react"
+import { Box, Gift, History, ImageMinus, LockKeyhole, Ticket, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -17,6 +17,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 const events = {
   welcome: { title: "Welcome credits", icon: Gift },
   promo: { title: "Promo code redeemed", icon: Ticket },
+  background: { title: "Background removal attempt", icon: ImageMinus },
   reserve: { title: "Generation reserved", icon: LockKeyhole },
   charge: { title: "Model completed", icon: Box },
   release: { title: "Reservation released", icon: Undo2 },

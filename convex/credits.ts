@@ -3,6 +3,7 @@ import {
   paginationResultValidator,
 } from "convex/server"
 import { ConvexError, v } from "convex/values"
+import { backgroundCredits } from "../shared/trial"
 import type { Doc, Id } from "./_generated/dataModel"
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import schema from "./schema"
@@ -200,6 +201,21 @@ export async function grant(
   })
   if (!promo)
     await ctx.db.patch("users", userId, { welcomeGrantedAt: Date.now() })
+}
+
+export async function chargeBackground(
+  ctx: MutationCtx,
+  balance: Doc<"creditBalances">,
+  workspaceId: Id<"workspaces">,
+  idempotencyKey: string
+) {
+  await post(ctx, balance, {
+    kind: "background",
+    workspaceId,
+    idempotencyKey,
+    availableDelta: -backgroundCredits,
+    reservedDelta: 0,
+  })
 }
 
 export async function reserve(

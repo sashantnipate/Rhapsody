@@ -1,5 +1,7 @@
 import type { Doc, Id } from "../convex/_generated/dataModel"
 
+export const backgroundCredits = 2
+
 export const presets = [
   { name: "Draft", resolution: 512, textureSize: 1024 },
   { name: "Standard", resolution: 1024, textureSize: 2048 },
@@ -22,6 +24,22 @@ export function availableTotal(wallet: Wallet) {
     (total, { balance }) => total + BigInt(balance.availableCredits),
     BigInt(0)
   ).toLocaleString()
+}
+
+// Spend small remainders first, then prefer newer credits. Avoid making a
+// usable balance fall below its cheapest model when another one can pay.
+export function backgroundFunding(wallet: Wallet) {
+  const options = wallet.balances
+    .filter(({ balance }) => balance.availableCredits >= backgroundCredits)
+    .map(({ balance, pricing }) => {
+      const minimum = Math.min(
+        ...Object.values(pricing.pricesByResolution).flatMap(row => Object.values(row))
+      )
+      const available = balance.availableCredits
+      const priority = available < minimum ? 0 : available - backgroundCredits >= minimum ? 1 : 2
+      return { balance, version: pricing.version, priority }
+    })
+  return options.sort((a, b) => a.priority - b.priority || b.version - a.version)[0]?.balance
 }
 
 export function price(

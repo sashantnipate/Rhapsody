@@ -6,6 +6,8 @@ import {
 } from "./_generated/server"
 import { matrix } from "./trialSchema"
 
+const welcomeCredits = 50
+
 export function integer(n: number, min = 1) {
   if (!Number.isSafeInteger(n) || n < min)
     throw new ConvexError(`Expected a safe integer of at least ${min}.`)
@@ -21,7 +23,18 @@ export function settings(ctx: QueryCtx) {
 
 export async function initialize(ctx: MutationCtx) {
   const existing = await settings(ctx)
-  if (existing) return existing
+  if (existing) {
+    // Upgrade already-initialized deployments once. Later owner overrides survive.
+    if (existing.generationAttemptLimit === undefined &&
+        existing.backgroundAttemptLimit === undefined) return existing
+    const upgrade = {
+      generationAttemptLimit: undefined,
+      backgroundAttemptLimit: undefined,
+      welcomeCredits,
+    }
+    await ctx.db.patch("trialSettings", existing._id, upgrade)
+    return { ...existing, ...upgrade }
+  }
   const activePricingVersionId = await ctx.db.insert(
     "generationPricingVersions",
     {
@@ -39,11 +52,9 @@ export async function initialize(ctx: MutationCtx) {
     key: "beta",
     activePricingVersionId,
     welcomeEnabled: true,
-    welcomeCredits: 10,
+    welcomeCredits,
     generationPaused: false,
-    generationAttemptLimit: 100,
     generationAttempts: 0,
-    backgroundAttemptLimit: 200,
     backgroundAttempts: 0,
   })
   return (await ctx.db.get("trialSettings", id))!
@@ -76,17 +87,10 @@ export const configure = internalMutation({
     welcomeEnabled: v.optional(v.boolean()),
     welcomeCredits: v.optional(v.number()),
     generationPaused: v.optional(v.boolean()),
-    generationAttemptLimit: v.optional(v.number()),
-    backgroundAttemptLimit: v.optional(v.number()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     if (args.welcomeCredits !== undefined) integer(args.welcomeCredits)
-    for (const cap of [
-      args.generationAttemptLimit,
-      args.backgroundAttemptLimit,
-    ])
-      if (cap !== undefined) integer(cap, 0)
     const trial = await initialize(ctx)
     await ctx.db.patch("trialSettings", trial._id, args)
     return null
@@ -100,11 +104,7 @@ export async function admit(
   const trial = await initialize(ctx)
   if (trial.generationPaused)
     throw new ConvexError("Trial processing is paused.")
-  if (trial.generationAttempts >= trial.generationAttemptLimit)
-    throw new ConvexError("The trial generation limit has been reached.")
   if (kind === "background") {
-    if (trial.backgroundAttempts >= trial.backgroundAttemptLimit)
-      throw new ConvexError("The background removal limit has been reached.")
     await ctx.db.patch("trialSettings", trial._id, {
       backgroundAttempts: trial.backgroundAttempts + 1,
     })

@@ -1,5 +1,6 @@
 import { httpRouter } from "convex/server"
 import { ConvexError } from "convex/values"
+import { backgroundCredits } from "../shared/trial"
 
 import { httpAction } from "./_generated/server"
 import { internal } from "./_generated/api"
@@ -55,8 +56,14 @@ http.route({
       return json({ error: "Your image must be 10 MB or smaller." }, 413)
     }
 
+    const requestId = form.get("requestId")
+    if (typeof requestId !== "string" || !/^[a-zA-Z0-9-]{16,64}$/.test(requestId) ||
+        form.get("backgroundCredits") !== String(backgroundCredits)) {
+      return json({ error: "Refresh and confirm the background removal cost before uploading." }, 400)
+    }
+
     try {
-      const workspaceId = await createWorkspace(ctx, image)
+      const workspaceId = await createWorkspace(ctx, image, requestId)
       return json({ workspaceId }, 201)
     } catch (error) {
       console.error("Workspace creation failed", error)

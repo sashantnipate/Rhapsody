@@ -15,9 +15,10 @@ export const trialTables = {
     welcomeEnabled: v.boolean(),
     welcomeCredits: v.number(),
     generationPaused: v.boolean(),
-    generationAttemptLimit: v.number(),
+    // Legacy caps are removed on the next settings write or admission.
+    generationAttemptLimit: v.optional(v.number()),
     generationAttempts: v.number(),
-    backgroundAttemptLimit: v.number(),
+    backgroundAttemptLimit: v.optional(v.number()),
     backgroundAttempts: v.number(),
   }).index("by_key", ["key"]),
   generationPricingVersions: defineTable({
@@ -46,6 +47,7 @@ export const trialTables = {
     kind: v.union(
       v.literal("welcome"),
       v.literal("promo"),
+      v.literal("background"),
       v.literal("reserve"),
       v.literal("charge"),
       v.literal("release")
@@ -54,6 +56,7 @@ export const trialTables = {
     reservedDelta: v.number(),
     idempotencyKey: v.string(),
     promoCodeId: v.optional(v.id("promoCodes")),
+    workspaceId: v.optional(v.id("workspaces")),
     modelId: v.optional(v.id("models")),
   })
     .index("by_userId", ["userId"])

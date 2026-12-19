@@ -21,7 +21,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { CreditHistory } from "@/features/trial/CreditHistory"
-import { availableTotal, price, quote } from "@/shared/trial"
+import { availableTotal, backgroundCredits, price, quote } from "@/shared/trial"
 
 function Trial() {
   const { account, unavailable } = useTrialStatus()
@@ -126,6 +126,11 @@ function Trial() {
                 </strong>
               </div>
               {rate.original && <p>Uses your original rate.</p>}
+              <p className="text-xs text-muted-foreground">
+                Each new workspace costs {backgroundCredits} credits for background removal,
+                including failed attempts. Generating again in the same workspace
+                only costs the model price.
+              </p>
               {rate.shortfall > 0 && (
                 <p className="text-muted-foreground">
                   You’re at least {rate.shortfall} credits short. One balance
