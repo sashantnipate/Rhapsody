@@ -2,6 +2,7 @@
 
 import { Box, ImageOff, LoaderCircle, RotateCcw } from "lucide-react"
 import Image from "next/image"
+import Link from "next/link"
 import { useEffect, useId, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -22,6 +23,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Slider } from "@/components/ui/slider"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useTrial } from "@/features/trial/TrialControls"
+import { presets, quote, type Quote } from "@/shared/trial"
 import type { Id } from "@/convex/_generated/dataModel"
 import CreateDialog from "@/features/workspace/components/CreateDialog"
 import { useGetWorkspace } from "@/features/workspace/hook/useWorkspace"
@@ -110,6 +113,7 @@ function BackgroundRemovalAnimation() {
 
 function NumericSetting({
   label,
+  description,
   min,
   max,
   step = 1,
@@ -119,6 +123,7 @@ function NumericSetting({
   disabled = false,
 }: {
   label: string
+  description?: string
   min: number
   max: number
   step?: number
@@ -132,7 +137,7 @@ function NumericSetting({
   return (
     <Field className="gap-2">
       <div className="flex items-center justify-between gap-3">
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <FieldLabel htmlFor={id} title={description}>{label}</FieldLabel>
         <InputGroup className="w-32 shrink-0">
           <InputGroupInput
             id={id}
@@ -186,7 +191,7 @@ export default function WorkspaceSidebar({
   hasPendingRequest,
 }: {
   workspaceId: Id<"workspaces">
-  onGenerate: (settings: GenerationSettings, randomize: boolean) => void
+  onGenerate: (settings: GenerationSettings, randomize: boolean, expected: Quote | null) => void
   isSubmitting: boolean
   hasPendingRequest: boolean
 }) {
@@ -200,6 +205,11 @@ export default function WorkspaceSidebar({
   const [createOpen, setCreateOpen] = useState(false)
   const notifiedFailure = useRef("")
   const [settings, setSettings] = useState(defaultGenerationSettings)
+  const account = useTrial()
+  const preset = presets.find(p => p.resolution === settings.resolution && p.textureSize === settings.textureSize)
+  const validTexture = [1024, 2048, 3072, 4096].includes(settings.textureSize)
+  const rate = account && validTexture ? quote(account, settings.resolution, settings.textureSize) : null
+  const busy = account?.balances.some(({ balance }) => balance.reservedCredits > 0)
   const [randomize, setRandomize] = useState(true)
   const settingsLocked = isSubmitting || hasPendingRequest
   const imageProcessing = workspace?.status === "removing_background"
@@ -283,7 +293,24 @@ export default function WorkspaceSidebar({
       <div className="workspace-settings min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
         <FieldGroup className="gap-4">
           <Field>
-            <FieldTitle id={`${id}-resolution`}>Resolution</FieldTitle>
+            <div className="flex items-center justify-between">
+              <FieldTitle id={`${id}-resolution`} title="Resolution controls 3D shape detail.">Resolution</FieldTitle>
+              <select
+                aria-label="Generation preset"
+                className="cursor-pointer bg-background text-xs text-muted-foreground"
+                value={preset?.name ?? "Custom"}
+                disabled={settingsLocked}
+                onChange={(event) => {
+                  const next = presets.find(p => p.name === event.target.value)
+                  if (next) setSettings(previous => ({
+                    ...previous, resolution: next.resolution, textureSize: next.textureSize,
+                  }))
+                }}
+              >
+                {!preset && <option disabled>Custom</option>}
+                {presets.map(p => <option key={p.name}>{p.name}</option>)}
+              </select>
+            </div>
             <ToggleGroup
               aria-labelledby={`${id}-resolution`}
               variant="outline"
@@ -338,10 +365,11 @@ export default function WorkspaceSidebar({
           />
           <NumericSetting
             label="Texture Size"
+            description="Texture size controls surface detail."
             min={1024}
             max={4096}
             step={1024}
-            defaultValue={2048}
+            defaultValue={defaultGenerationSettings.textureSize}
             value={settings.textureSize}
             onValueChange={textureSize => setSettings(previous => ({ ...previous, textureSize }))}
             disabled={settingsLocked}
@@ -350,11 +378,20 @@ export default function WorkspaceSidebar({
       </div>
       <Separator />
       <footer className="flex shrink-0 flex-col p-3">
+        {(busy || rate?.original || !!rate?.shortfall) && (
+          <div aria-live="polite" className="mb-2 text-xs text-muted-foreground">
+            {busy ? "Generation in progress." : rate?.original ? "Uses your original rate." : (
+              <Link className="underline" href={`/trial?resolution=${settings.resolution}&texture=${settings.textureSize}`}>
+                Short by {rate?.shortfall} credits · Redeem code
+              </Link>
+            )}
+          </div>
+        )}
         <Button size="lg" className="w-full enabled:cursor-pointer"
-          disabled={isSubmitting || !isWorkspaceImageReady(workspace) || imageMissing}
-          onClick={() => onGenerate(settings, randomize)}>
+          disabled={isSubmitting || !isWorkspaceImageReady(workspace) || imageMissing || (!hasPendingRequest && (busy || !rate?.accepted))}
+          onClick={() => onGenerate(settings, randomize, rate?.accepted ?? null)}>
           {isSubmitting ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Box data-icon="inline-start" aria-hidden="true" />}
-          {isSubmitting ? "Submitting…" : hasPendingRequest ? "Retry submission" : "Generate GLB"}
+          {isSubmitting ? "Submitting…" : hasPendingRequest ? "Retry submission" : !validTexture ? "Choose a valid texture size" : rate ? `Generate GLB · ${rate.charge} credits` : "Loading price…"}
         </Button>
       </footer>
       <CreateDialog open={createOpen} onOpenChange={setCreateOpen} />

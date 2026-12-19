@@ -15,10 +15,10 @@ import type { Doc } from "@/convex/_generated/dataModel"
 import { WorkspaceActions } from "@/features/workspace/components/WorkspaceActions"
 import { getWorkspaceImageUrl, isWorkspaceImageReady } from "@/shared/workspace"
 
-const statusLabels: Record<Doc<"workspaces">["status"], string> = {
+const statusLabels: Record<Doc<"workspaces">["status"], string | null> = {
   draft: "Draft",
   removing_background: "Removing background",
-  image_ready: "Ready to generate",
+  image_ready: null,
   failed: "Image processing failed",
 }
 
@@ -36,6 +36,11 @@ export function WorkspaceCard({ workspace }: { workspace: Doc<"workspaces"> }) {
   const showImage = imageReady && !imageFailed
   const imageLoading = showImage && loadedSrc !== imageSrc
   const showLoader = imageLoading || processing || retrying
+  const status = retrying
+    ? "Retrying thumbnail"
+    : imageFailed
+      ? "Thumbnail unavailable"
+      : statusLabels[workspace.status]
 
   useEffect(() => {
     if (!imageReady || !imageFailed || imageAttempt >= maxThumbnailRetries)
@@ -98,13 +103,7 @@ export function WorkspaceCard({ workspace }: { workspace: Doc<"workspaces"> }) {
             <CardTitle className="truncate" title={workspace.name}>
               {workspace.name}
             </CardTitle>
-            <CardDescription>
-              {retrying
-                ? "Retrying thumbnail"
-                : imageFailed
-                  ? "Thumbnail unavailable"
-                  : statusLabels[workspace.status]}
-            </CardDescription>
+            {status && <CardDescription>{status}</CardDescription>}
           </CardHeader>
         </Card>
       </Link>

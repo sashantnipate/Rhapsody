@@ -8,12 +8,16 @@
  * @module
  */
 
+import type * as credits from "../credits.js";
 import type * as http from "../http.js";
 import type * as migrations from "../migrations.js";
 import type * as modelShares from "../modelShares.js";
 import type * as models from "../models.js";
+import type * as promoCodes from "../promoCodes.js";
 import type * as trellis from "../trellis.js";
 import type * as trellisHelpers from "../trellisHelpers.js";
+import type * as trialPricing from "../trialPricing.js";
+import type * as trialSchema from "../trialSchema.js";
 import type * as users from "../users.js";
 import type * as verifyAuth from "../verifyAuth.js";
 import type * as workspace from "../workspace.js";
@@ -26,12 +30,16 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  credits: typeof credits;
   http: typeof http;
   migrations: typeof migrations;
   modelShares: typeof modelShares;
   models: typeof models;
+  promoCodes: typeof promoCodes;
   trellis: typeof trellis;
   trellisHelpers: typeof trellisHelpers;
+  trialPricing: typeof trialPricing;
+  trialSchema: typeof trialSchema;
   users: typeof users;
   verifyAuth: typeof verifyAuth;
   workspace: typeof workspace;

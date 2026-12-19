@@ -30,8 +30,8 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
                 routing="path"
                 path="/sign-in"
                 signUpUrl="/sign-up"
-                fallbackRedirectUrl="/"
-                signUpFallbackRedirectUrl="/"
+                fallbackRedirectUrl="/home"
+                signUpFallbackRedirectUrl="/home"
               />
             ) : (
               <SignUp
@@ -39,8 +39,8 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
                 routing="path"
                 path="/sign-up"
                 signInUrl="/sign-in"
-                fallbackRedirectUrl="/"
-                signInFallbackRedirectUrl="/"
+                fallbackRedirectUrl="/home"
+                signInFallbackRedirectUrl="/home"
               />
             )}
           </Suspense>

@@ -6,8 +6,9 @@ import { useRef, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { generationSettingsError, type GenerationSettings } from "@/shared/generation"
+import type { Quote } from "@/shared/trial"
 
-type Submission = GenerationSettings & { workspaceId: Id<"workspaces">; requestId: string }
+type Submission = GenerationSettings & { workspaceId: Id<"workspaces">; requestId: string; expected: Quote }
 
 export function useModelGeneration(workspaceId: Id<"workspaces">) {
   const { isAuthenticated } = useConvexAuth()
@@ -19,9 +20,10 @@ export function useModelGeneration(workspaceId: Id<"workspaces">) {
   const [hasPendingRequest, setHasPendingRequest] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function submit(settings: GenerationSettings, randomize: boolean) {
+  async function submit(settings: GenerationSettings, randomize: boolean, expected: Quote | null) {
     if (submitting.current) return null
     if (!pending.current) {
+      if (!expected) return null
       const seed = randomize ? crypto.getRandomValues(new Uint32Array(1))[0] % 2147483648 : settings.seed
       const nextSettings = { ...settings, seed }
       const validation = generationSettingsError(nextSettings)
@@ -29,7 +31,7 @@ export function useModelGeneration(workspaceId: Id<"workspaces">) {
         setError(validation)
         return null
       }
-      pending.current = { ...nextSettings, workspaceId, requestId: crypto.randomUUID() }
+      pending.current = { ...nextSettings, workspaceId, expected, requestId: crypto.randomUUID() }
     }
     submitting.current = true
     setIsSubmitting(true)

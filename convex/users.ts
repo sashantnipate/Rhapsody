@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values"
 
 import { mutation, query } from "./_generated/server"
+import { grant } from "./credits"
 
 export const syncCurrent = mutation({
   args: {},
@@ -17,7 +18,13 @@ export const syncCurrent = mutation({
       email: identity.email,
       name: identity.name,
     }
-    if (!user) return await ctx.db.insert("users", profile)
+    if (!user) {
+      const userId = await ctx.db.insert("users", profile)
+      await grant(ctx, userId)
+      return userId
+    }
+    // Accounts synced before the beta also get one grant, regardless of balance.
+    if (user.welcomeGrantedAt === undefined) await grant(ctx, user._id)
     if (
       user.email !== profile.email ||
       user.name !== profile.name

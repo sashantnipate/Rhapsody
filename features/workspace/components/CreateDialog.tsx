@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input"
 // import { Switch } from "@/components/ui/switch"
 import { useWorkspace } from "@/features/workspace/hook/useWorkspace"
+import { backgroundCredits } from "@/shared/trial"
 
 const maxImageSize = 10 * 1024 * 1024
 
@@ -92,7 +93,8 @@ export default function CreateDialog({
         <DialogHeader className="pr-8">
           <DialogTitle>New creation</DialogTitle>
           <DialogDescription>
-            Choose an image to turn into a 3D asset.
+            Background removal costs {backgroundCredits} credits per attempt, even if it fails.
+            Model generation costs extra.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -109,8 +111,8 @@ export default function CreateDialog({
               setError("")
               onOpenChange(false)
               router.push(`/workspace/${workspaceId}`)
-            } catch {
-              setCreateError("Unable to create workspace. Please try again.")
+            } catch (cause) {
+              setCreateError(cause instanceof Error ? cause.message : "Unable to create workspace. Please try again.")
             }
           }}
         >
@@ -179,7 +181,7 @@ export default function CreateDialog({
               size="lg"
               disabled={!image || !!error || isCreating}
             >
-              {isCreating ? "Creating…" : "Start creation"}
+              {isCreating ? "Creating…" : `Start creation · ${backgroundCredits} credits`}
               {isCreating ? (
                 <LoaderCircle
                   data-icon="inline-end"

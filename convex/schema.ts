@@ -1,9 +1,12 @@
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
+import { trialTables } from "./trialSchema"
 
 // Clerk handles authentication; use the Convex _id for app relationships.
 export default defineSchema({
+  ...trialTables,
   users: defineTable({
+    welcomeGrantedAt: v.optional(v.number()),
     clerkId: v.string(),
     email: v.optional(v.string()),
     name: v.optional(v.string()),
@@ -23,6 +26,11 @@ export default defineSchema({
     workspaceId: v.id("workspaces"),
   }),
   models: defineTable({
+    billingUserId: v.optional(v.id("users")),
+    fundingBalanceId: v.optional(v.id("creditBalances")),
+    pricingVersionId: v.optional(v.id("generationPricingVersions")),
+    quotedCredits: v.optional(v.number()),
+    creditState: v.optional(v.union(v.literal("reserved"), v.literal("charged"), v.literal("released"))),
     workspaceId: v.id("workspaces"),
     // Optional for pre-TRELLIS rows; generate always supplies these fields.
     requestId: v.optional(v.string()),
@@ -41,6 +49,7 @@ export default defineSchema({
     ),
     errorMessage: v.optional(v.string()),
   })
+    .index("by_billingUserId_and_creditState", ["billingUserId", "creditState"])
     .index("by_workspaceId", ["workspaceId"])
     .index("by_workspaceId_and_requestId", ["workspaceId", "requestId"]),
   modelShares: defineTable({

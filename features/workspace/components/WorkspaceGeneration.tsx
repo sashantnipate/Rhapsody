@@ -149,8 +149,8 @@ export default function WorkspaceGeneration({
             workspaceId={workspaceId}
             isSubmitting={generation.isSubmitting}
             hasPendingRequest={generation.hasPendingRequest}
-            onGenerate={async (settings, randomize) => {
-              const modelId = await generation.submit(settings, randomize)
+            onGenerate={async (settings, randomize, expected) => {
+              const modelId = await generation.submit(settings, randomize, expected)
               if (modelId) {
                 setSelectedId(modelId)
                 setMobileView("preview")

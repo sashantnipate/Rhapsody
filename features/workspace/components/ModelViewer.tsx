@@ -18,6 +18,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import ModelLoading from "./ModelLoading"
 import type { reconstructLighting } from "./model-controls/automatic-lighting"
 
+const orbitResumeDelayMs = 30_000
+const fullTurn = 2 * Math.PI
+const orbitSeconds = 24
+const tiltSeconds = 12
+const tiltAmplitude = Math.PI / 18
+
 function disposeModel(root: Object3D) {
   const geometries = new Set<Mesh["geometry"]>()
   const textures = new Set<Texture>()
@@ -104,7 +110,7 @@ export default function ModelViewer({
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.domElement.setAttribute(
         "aria-label",
-        "Interactive 3D model. Drag to rotate and scroll to zoom."
+        "Interactive 3D model. Drag to rotate and scroll to zoom. Automatic rotation resumes after 30 seconds of inactivity."
       )
       renderer.domElement.setAttribute("role", "img")
       renderer.domElement.tabIndex = 0
@@ -123,6 +129,28 @@ export default function ModelViewer({
       const controls = new OrbitControls(camera, renderer.domElement)
       controls.listenToKeyEvents(renderer.domElement)
       controls.enableDamping = true
+      const offset = new THREE.Vector3()
+      const orbit = new THREE.Spherical()
+      let resumeAt = 0
+      let previousTime = 0
+      let orbitTime = 0
+      let tiltCenter = 0
+      let tiltPhase = 0
+
+      function pauseOrbit() {
+        resumeAt = Infinity
+        orbitTime = 0
+      }
+      function scheduleOrbit() {
+        resumeAt = performance.now() + orbitResumeDelayMs
+        orbitTime = 0
+      }
+      function onKeyDown(event: KeyboardEvent) {
+        if (event.key.startsWith("Arrow") && resumeAt !== Infinity) scheduleOrbit()
+      }
+      controls.addEventListener("start", pauseOrbit)
+      controls.addEventListener("end", scheduleOrbit)
+      renderer.domElement.addEventListener("keydown", onKeyDown)
       const pmrem = new THREE.PMREMGenerator(renderer)
       const room = new RoomEnvironment()
       const environment = pmrem.fromScene(room)
@@ -156,7 +184,29 @@ export default function ModelViewer({
         camera.updateProjectionMatrix()
       })
       resize.observe(host)
-      renderer.setAnimationLoop(() => {
+      renderer.setAnimationLoop((time) => {
+        const dt = Math.min(Math.max(time - previousTime, 0) / 1000, 0.05)
+        previousTime = time
+        if (asset && time >= resumeAt && dt > 0) {
+          // Orbit the current target so manual zoom and pan survive the pause.
+          orbit.setFromVector3(offset.copy(camera.position).sub(controls.target))
+          if (orbitTime === 0) {
+            // Match the user's viewing angle even when starting near a pole.
+            tiltCenter = THREE.MathUtils.clamp(
+              orbit.phi, tiltAmplitude, Math.PI - tiltAmplitude
+            )
+            tiltPhase = Math.asin(THREE.MathUtils.clamp(
+              (orbit.phi - tiltCenter) / tiltAmplitude, -1, 1
+            ))
+          }
+          const step = dt * THREE.MathUtils.smoothstep(orbitTime + dt, 0, 1)
+          orbitTime += dt
+          orbit.theta -= fullTurn * step / orbitSeconds
+          tiltPhase += fullTurn * step / tiltSeconds
+          orbit.phi = tiltCenter + tiltAmplitude * Math.sin(tiltPhase)
+          orbit.makeSafe()
+          camera.position.copy(offset.setFromSpherical(orbit)).add(controls.target)
+        }
         controls.update()
         renderer.render(scene, camera)
       })
@@ -167,6 +217,9 @@ export default function ModelViewer({
         lightingRequest?.abort()
         lighting?.dispose()
         for (const material of depthMaterials) material.dispose()
+        controls.removeEventListener("start", pauseOrbit)
+        controls.removeEventListener("end", scheduleOrbit)
+        renderer.domElement.removeEventListener("keydown", onKeyDown)
         controls.dispose()
         if (asset) disposeModel(asset)
         for (const texture of glassTextures.values()) texture?.dispose()

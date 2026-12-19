@@ -92,7 +92,7 @@ export default function ModelShareDialog({
         <DialogHeader>
           <DialogTitle>Share model</DialogTitle>
           <DialogDescription>
-            Anyone with the link can view this model.
+              Anyone with the link can view this model and its input image.
           </DialogDescription>
         </DialogHeader>
         {share === undefined ? (

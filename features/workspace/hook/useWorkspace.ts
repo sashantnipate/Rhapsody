@@ -2,10 +2,12 @@
 
 import { useAuth } from "@clerk/nextjs"
 import { useConvexAuth, useQuery } from "convex/react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { useTrial } from "@/features/trial/TrialControls"
+import { backgroundCredits } from "@/shared/trial"
 
 export function useGetWorkspace(workspaceId: Id<"workspaces">) {
   const { isAuthenticated } = useConvexAuth()
@@ -14,10 +16,13 @@ export function useGetWorkspace(workspaceId: Id<"workspaces">) {
 }
 
 export function useWorkspace() {
+  const account = useTrial()
   const { getToken, sessionClaims } = useAuth()
   const [isCreating, setIsCreating] = useState(false)
+  const upload = useRef<{ image: File; requestId: string } | null>(null)
 
   async function create(image: File): Promise<Id<"workspaces">> {
+    if (!account) throw new Error("Wait for trial credits to load before uploading.")
     setIsCreating(true)
 
     try {
@@ -29,6 +34,12 @@ export function useWorkspace() {
         sessionClaims?.aud === "convex" ? {} : { template: "convex" }
       )
       const form = new FormData()
+      // A lost HTTP response must not turn a retry into a second paid attempt.
+      if (upload.current?.image !== image) {
+        upload.current = { image, requestId: crypto.randomUUID() }
+      }
+      form.append("requestId", upload.current.requestId)
+      form.append("backgroundCredits", String(backgroundCredits))
       form.append("file", image)
 
       const response = await fetch(new URL("/workspaces", siteUrl), {
@@ -36,8 +47,10 @@ export function useWorkspace() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
       })
-      if (!response.ok)
-        throw new Error("Unable to create workspace. Please try again.")
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(typeof body?.error === "string" ? body.error : "Unable to create workspace. Please try again.")
+      }
 
       const result: unknown = await response.json()
       if (
@@ -50,6 +63,7 @@ export function useWorkspace() {
         throw new Error("Unable to create workspace. Please try again.")
       }
 
+      upload.current = null
       return result.workspaceId as Id<"workspaces">
     } finally {
       setIsCreating(false)

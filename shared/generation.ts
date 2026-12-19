@@ -7,13 +7,13 @@ export type GenerationSettings = {
 
 export const defaultGenerationSettings: GenerationSettings = {
   // Spatial detail preset; independent of the exported texture's pixel size.
-  resolution: 1024,
+  resolution: 512,
   // Reproducible default when randomization is off; zero is a valid seed.
   seed: 0,
   // Target triangle count after mesh simplification, not a guaranteed count.
   decimationTarget: 300000,
   // Exported texture width/height in pixels.
-  textureSize: 2048,
+  textureSize: 1024,
 }
 
 // These limits match the sidebar and Python worker's accepted settings.

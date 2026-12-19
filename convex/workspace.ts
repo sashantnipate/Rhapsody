@@ -5,6 +5,7 @@ import {
 import { ConvexError, v } from "convex/values"
 
 import { getWorkspaceImageKey } from "../shared/workspace"
+import { backgroundCredits, backgroundFunding } from "../shared/trial"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import {
@@ -17,6 +18,8 @@ import {
 } from "./_generated/server"
 import schema from "./schema"
 import { verifyAuth, verifyWorkspace } from "./verifyAuth"
+import { activeJob, chargeBackground, settle, wallet } from "./credits"
+import { admit } from "./trialPricing"
 
 const backgroundRequestTimeoutMs = 1.5 * 60 * 1000 // 1.5 minutes.
 const sourceImageLifetimeMs = 5 * 60 * 1000 // 5 minutes from upload.
@@ -31,7 +34,8 @@ const lateAssetCleanupDelayMs = 20 * 60 * 1000
 // independently of the HTTP request and browser navigation.
 export async function createWorkspace(
   ctx: ActionCtx,
-  image: Blob
+  image: Blob,
+  requestId: string
 ): Promise<Id<"workspaces">> {
   if (!(await ctx.auth.getUserIdentity())) {
     throw new ConvexError("You must be signed in.")
@@ -39,7 +43,7 @@ export async function createWorkspace(
 
   const storageId = await ctx.storage.store(image)
   try {
-    return await ctx.runMutation(internal.workspace.create, { storageId })
+    return await ctx.runMutation(internal.workspace.create, { storageId, requestId })
   } catch (error) {
     await ctx.runMutation(internal.workspace.deleteSourceImage, { storageId })
     throw error
@@ -47,18 +51,36 @@ export async function createWorkspace(
 }
 
 export const create = internalMutation({
-  args: { storageId: v.id("_storage") },
+  args: { storageId: v.id("_storage"), requestId: v.string() },
   returns: v.id("workspaces"),
   handler: async (ctx, args) => {
     const userId = await verifyAuth(ctx)
     const sourceImage = await ctx.db.system.get("_storage", args.storageId)
     if (!sourceImage) throw new ConvexError("Workspace source image not found.")
+    const idempotencyKey = `background:${userId}:${args.requestId}`
+    const previous = await ctx.db.query("creditEntries")
+      .withIndex("by_idempotencyKey", q => q.eq("idempotencyKey", idempotencyKey))
+      .unique()
+    if (previous) {
+      if (!previous.workspaceId) throw new ConvexError("Invalid background removal entry.")
+      await verifyWorkspace(ctx, userId, previous.workspaceId)
+      // A retried HTTP upload stored a separate, unused copy.
+      await ctx.storage.delete(args.storageId)
+      return previous.workspaceId
+    }
+    const funding = backgroundFunding(await wallet(ctx, userId))
+    if (!funding) throw new ConvexError(
+      `Background removal needs ${backgroundCredits} available credits in one balance. Redeem a code on /trial.`
+    )
+    await admit(ctx, "background")
 
     const workspaceId = await ctx.db.insert("workspaces", {
       userId,
       name: "Untitled generation",
       status: "removing_background",
     })
+    // Charge once at admission. Processing failures still consume an attempt.
+    await chargeBackground(ctx, funding, workspaceId, idempotencyKey)
     // Creation and scheduling commit together; only IDs enter the job arguments.
     await ctx.scheduler.runAfter(0, internal.workspace.removeBackground, {
       workspaceId,
@@ -294,6 +316,11 @@ export const remove = mutation({
       )
     }
 
+    const pending = await activeJob(ctx, userId)
+    if (pending?.workspaceId === workspaceId) {
+      await settle(ctx, pending, false)
+      await ctx.db.patch("models", pending._id, { status: "failed", finishedAt: Date.now() })
+    }
     const deletionId = await ctx.db.insert("workspaceDeletions", { workspaceId })
     // Removing the workspace closes access and prevents new models in the same
     // transaction that records and schedules its cleanup.

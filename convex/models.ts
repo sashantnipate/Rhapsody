@@ -26,6 +26,9 @@ import {
   isFinishedModel,
 } from "./trellisHelpers"
 import { verifyAuth, verifyWorkspace } from "./verifyAuth"
+import { activeJob, reserve, settle, wallet } from "./credits"
+import { admit } from "./trialPricing"
+import { quote } from "../shared/trial"
 
 const settingsFields = {
   // Supported TRELLIS spatial resolutions; these are not texture dimensions.
@@ -40,6 +43,11 @@ export const generate = mutation({
   args: {
     workspaceId: v.id("workspaces"),
     requestId: v.string(),
+    expected: v.object({
+      fundingBalanceId: v.id("creditBalances"),
+      pricingVersionId: v.id("generationPricingVersions"),
+      quotedCredits: v.number(),
+    }),
     ...settingsFields,
   },
   returns: v.id("models"),
@@ -81,7 +89,25 @@ export const generate = mutation({
 
     getTrellisConfig()
 
-    const modelId = await ctx.db.insert("models", { ...args, status: "queued" })
+    if (await activeJob(ctx, userId)) {
+      throw new ConvexError("Wait for your current generation to finish.")
+    }
+    const { expected, ...job } = args
+    const current = quote(await wallet(ctx, userId), job.resolution, job.textureSize)
+    const funding = current.accepted
+    if (!funding) {
+      throw new ConvexError(`No single balance covers this combination. You are at least ${current.shortfall} credits short. Visit /trial to redeem a code.`)
+    }
+    if (funding.fundingBalanceId !== expected.fundingBalanceId ||
+        funding.pricingVersionId !== expected.pricingVersionId ||
+        funding.quotedCredits !== expected.quotedCredits) {
+      throw new ConvexError(`Your quote changed to ${current.charge} credits. Review the new rate and select Generate again to confirm.`)
+    }
+    await admit(ctx, "generation")
+    const modelId = await ctx.db.insert("models", {
+      ...job, ...funding, billingUserId: userId, creditState: "reserved", status: "queued",
+    })
+    await reserve(ctx, funding.fundingBalanceId, modelId, funding.quotedCredits)
 
     // Zero delay means dispatch after this transaction commits successfully.
     await ctx.scheduler.runAfter(0, internal.trellis.submit, { modelId })
@@ -220,6 +246,7 @@ export const finish = internalMutation({
       return false
     }
 
+    await settle(ctx, model, args.status === "completed")
     await ctx.db.patch("models", args.modelId, {
       status: args.status,
       finishedAt: Date.now(),
@@ -250,6 +277,10 @@ export const watchdog = internalMutation({
       : now - model._creationTime > QUEUED_JOB_TIMEOUT_MS
 
     if (expired) {
+      // A lost final reconciliation action must not strand the reservation.
+      await ctx.scheduler.runAfter(60_000, internal.models.timeout, {
+        modelId, callId: model.modalCallId ?? null,
+      })
       await ctx.scheduler.runAfter(0, internal.trellis.reconcile, {
         modelId,
         finalCheck: true,
@@ -294,6 +325,7 @@ export const timeout = internalMutation({
       ? now - model.startedAt > RUNNING_JOB_TIMEOUT_MS
       : now - model._creationTime > QUEUED_JOB_TIMEOUT_MS
     if (expired) {
+      await settle(ctx, model, false)
       await ctx.db.patch("models", modelId, {
         status: "failed",
         finishedAt: now,
