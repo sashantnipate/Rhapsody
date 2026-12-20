@@ -102,6 +102,15 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN https://your-instance.clerk.accounts.
 npx convex dev
 ```
 
+Before starting Next.js, check that `.env.local` contains both URLs for the same Convex development deployment. Add `NEXT_PUBLIC_CONVEX_SITE_URL` if it is missing. You can find both values in your [Convex deployment settings](https://docs.convex.dev/dashboard/deployments/deployment-settings).
+
+```dotenv
+NEXT_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
+NEXT_PUBLIC_CONVEX_SITE_URL=https://your-deployment.convex.site
+```
+
+`NEXT_PUBLIC_CONVEX_URL` connects the app's Convex client. `NEXT_PUBLIC_CONVEX_SITE_URL` is the base URL the browser uses for image uploads to the `/workspaces` HTTP action.
+
 Keep Convex running. In a second terminal, run `npm run dev` and open [localhost:3000](http://localhost:3000).
 
 ## Set up generation
@@ -129,7 +138,7 @@ Keep credentials out of Git and client-side environment variables.
 | Modal secret | Contents |
 | --- | --- |
 | `rhapsody-trellis-hf` | `HF_TOKEN` for downloading model weights |
-| `rhapsody-trellis-callback` | `CONVEX_SITE_URL` for the deployment's HTTP actions (typically ending in `.convex.site`) and a randomly generated `TRELLIS_CALLBACK_SECRET` |
+| `rhapsody-trellis-callback` | `CONVEX_SITE_URL` uses the same `.convex.site` base URL as `NEXT_PUBLIC_CONVEX_SITE_URL`. The worker reads it from this Modal secret to send callbacks to `/trellis/events`. Include a randomly generated `TRELLIS_CALLBACK_SECRET` in the same secret. |
 
 ### 3. Prepare weights and deploy
 
